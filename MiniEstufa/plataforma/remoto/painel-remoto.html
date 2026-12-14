@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini estufa - acesso remoto</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f4; color: #1d2b1f; }
+  header { background: #2f5d3a; color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  #con { font-size: 13px; padding: 3px 8px; border-radius: 10px; background: #8a2c2c; }
+  #con.ok { background: #3c8a4a; }
+  main { padding: 12px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  section { background: #fff; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px #0002; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 3px 0; border-bottom: 1px solid #eee; }
+  td:last-child { text-align: right; font-weight: 600; }
+  .grande { font-size: 30px; font-weight: 700; }
+  .alerta { color: #a33; font-weight: 600; }
+  label { display: block; font-size: 13px; margin: 6px 0 2px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 5px; font-size: 14px; }
+  button { padding: 6px 10px; margin: 6px 4px 0 0; font-size: 14px; cursor: pointer; border: 0; border-radius: 5px; background: #2f5d3a; color: #fff; }
+  button.cinza { background: #777; }
+  #log { font: 12px monospace; max-height: 120px; overflow: auto; white-space: pre-wrap; color: #555; }
+  canvas { width: 100%; height: 220px; }
+  .linha { display: flex; gap: 8px; } .linha > * { flex: 1; }
+  #login { max-width: 420px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mini estufa PEL220 · acesso remoto</h1>
+  <span id="idade">sem dados</span>
+  <span id="con">desconectado</span>
+</header>
+<main>
+  <section id="login">
+    <h2>Broker na nuvem (HiveMQ Cloud)</h2>
+    <label>Host (ex.: xxxx.s1.eu.hivemq.cloud)</label><input id="host">
+    <div class="linha"><div><label>Usuário</label><input id="usr"></div>
+      <div><label>Senha</label><input id="pwd" type="password"></div></div>
+    <label>Prefixo dos tópicos (o mesmo do miniestufa-nuvem.env)</label><input id="pref" value="miniestufa">
+    <label><input type="checkbox" id="lembrar" style="width:auto"> lembrar neste navegador</label>
+    <button onclick="conectar()">Conectar</button>
+  </section>
+
+  <section>
+    <h2>Agora</h2>
+    <div class="linha">
+      <div>dentro<div class="grande" id="tin">--</div></div>
+      <div>fora<div class="grande" id="tex">--</div></div>
+      <div>gêmeo<div class="grande" id="tprev">--</div></div>
+    </div>
+    <table>
+      <tr><td>Umidade dentro / fora</td><td id="hum">--</td></tr>
+      <tr><td>Solo</td><td id="solo">--</td></tr>
+      <tr><td>Setpoint</td><td id="sp">--</td></tr>
+      <tr><td>Peltier (pedido)</td><td id="pel">--</td></tr>
+      <tr><td>Ventoinhas / bomba</td><td id="fb">--</td></tr>
+      <tr><td>Luz</td><td id="luz">--</td></tr>
+      <tr><td>Modo de controle</td><td id="modo">--</td></tr>
+      <tr><td>Resíduo do gêmeo</td><td id="res">--</td></tr>
+    </table>
+    <p id="alerta"></p>
+  </section>
+
+  <section style="grid-column: 1 / -1">
+    <h2>Últimas horas (1 ponto por minuto) — histórico completo no Grafana do servidor</h2>
+    <canvas id="graf" width="1000" height="220"></canvas>
+    <small>verde: dentro · cinza: fora · azul tracejado: gêmeo · vermelho: setpoint</small>
+  </section>
+
+  <section>
+    <h2>Ajustes</h2>
+    <div class="linha">
+      <div><label>Setpoint (°C)</label><input id="c_sp" type="number" step="0.5"></div>
+      <div><label>Controle</label><select id="c_modo"><option>fuzzy</option><option>histerese</option><option>manual</option></select></div>
+    </div>
+    <div class="linha">
+      <div><label>Peltier (fios)</label><select id="c_pm"><option>aquecer</option><option>resfriar</option></select></div>
+      <div><label>Solo mínimo (%)</label><input id="c_soil" type="number"></div>
+    </div>
+    <div class="linha">
+      <div><label>Cor da luz (R,G,B)</label><input id="c_cor"></div>
+      <div><label>Luz liga / desliga (h)</label><div class="linha"><input id="c_on" type="number"><input id="c_off" type="number"></div></div>
+    </div>
+    <button onclick="mandarConfig()">Aplicar ajustes</button>
+    <button class="cinza" onclick="enviar({tipo:'sincronizar'})">Ressincronizar gêmeo</button>
+  </section>
+
+  <section>
+    <h2>Comandos diretos</h2>
+    <p style="font-size:13px">No modo fuzzy/histerese o controle sobrescreve Peltier e ventoinha; passe para <b>manual</b> antes.</p>
+    <div class="linha"><input id="d_pwm" type="number" value="30" min="-100" max="100"><button onclick="cmd('peltier','pwm',+val('d_pwm'))">Peltier %</button></div>
+    <button onclick="cmd('peltier','off')">Peltier off</button>
+    <button onclick="cmd('fan','on')">Ventoinha on</button><button onclick="cmd('fan','off')">Ventoinha off</button>
+    <div class="linha"><input id="d_regar" type="number" value="3" min="1" max="10"><button onclick="cmd('bomba','regar',+val('d_regar'))">Regar (s)</button></div>
+    <button onclick="cmd('led','cor',val('c_cor') || '255,0,120')">Luz on</button><button onclick="cmd('led','off')">Luz off</button>
+    <h2 style="margin-top:12px">Registro</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+let cli = null, pref = "miniestufa", ultimo = null;
+
+for (const k of ["host", "usr", "pwd", "pref"]) if (localStorage["me_" + k]) $(k).value = localStorage["me_" + k];
+if (localStorage.me_host) $("lembrar").checked = true;
+
+function log(t) { $("log").textContent = new Date().toLocaleTimeString() + "  " + t + "\n" + $("log").textContent; }
+
+function conectar() {
+  pref = val("pref") || "miniestufa";
+  for (const k of ["host", "usr", "pwd", "pref"]) {
+    if ($("lembrar").checked) localStorage["me_" + k] = $(k).value; else delete localStorage["me_" + k];
+  }
+  if (cli) cli.end(true);
+  cli = mqtt.connect(`wss://${val("host")}:8884/mqtt`, {
+    username: val("usr"), password: $("pwd").value, clientId: "painel-" + Math.random().toString(16).slice(2, 8),
+    reconnectPeriod: 5000, clean: true,
+  });
+  cli.on("connect", () => { $("con").textContent = "conectado"; $("con").className = "ok"; cli.subscribe(pref + "/estado", { qos: 1 }); log("conectado"); });
+  cli.on("close", () => { $("con").textContent = "desconectado"; $("con").className = ""; });
+  cli.on("error", e => log("erro: " + e.message));
+  cli.on("message", (_t, m) => { try { mostrar(JSON.parse(m.toString())); } catch (e) { log("estado inválido"); } });
+}
+
+function enviar(p) {
+  if (!cli || !cli.connected) { log("não conectado"); return; }
+  cli.publish(pref + "/cmd", JSON.stringify(p), { qos: 1 });
+  log("enviado " + JSON.stringify(p));
+}
+function cmd(dev, nome, valor = "") { enviar({ tipo: "comando", dev, nome, valor }); }
+function mandarConfig() {
+  const p = { tipo: "config" };
+  if (val("c_sp")) p.setpoint = +val("c_sp");
+  p.controlMode = val("c_modo"); p.peltierMode = val("c_pm");
+  if (val("c_soil")) p.soilMin = +val("c_soil");
+  if (/^\d+,\d+,\d+$/.test(val("c_cor"))) p.lightColor = val("c_cor");
+  if (val("c_on")) p.lightOn = +val("c_on");
+  if (val("c_off")) p.lightOff = +val("c_off");
+  enviar(p);
+}
+
+const f1 = x => (x === null || x === undefined || x === "") ? "--" : (+x).toFixed(1);
+let preencheu = false;
+function mostrar(e) {
+  ultimo = e;
+  $("tin").textContent = f1(e.dentro.temperature) + "°";
+  $("tex").textContent = f1(e.fora.temperature) + "°";
+  $("tprev").textContent = f1(e.gemeo.predictedTemperature) + "°";
+  $("hum").textContent = f1(e.dentro.humidity) + " % / " + f1(e.fora.humidity) + " %";
+  $("solo").textContent = f1(e.solo) + " %";
+  $("sp").textContent = f1(e.config.setpoint) + " °C";
+  $("pel").textContent = (e.peltier ?? "--") + " %";
+  $("fb").textContent = (e.fan ?? "--") + " / " + (e.bomba ?? "--");
+  $("luz").textContent = e.luz ?? "--";
+  $("modo").textContent = (e.config.controlMode ?? "--") + " · " + (e.config.peltierMode ?? "--");
+  $("res").textContent = f1(e.gemeo.residual) + " °C";
+  $("alerta").textContent = e.gemeo.alert && e.gemeo.alert !== "ok" ? "⚠ " + e.gemeo.alert : "";
+  $("alerta").className = "alerta";
+  if (!preencheu) {
+    const c = e.config;
+    $("c_sp").value = c.setpoint ?? ""; $("c_modo").value = c.controlMode ?? "fuzzy"; $("c_pm").value = c.peltierMode ?? "aquecer";
+    $("c_soil").value = c.soilMin ?? ""; $("c_cor").value = c.lightColor ?? ""; $("c_on").value = c.lightOn ?? ""; $("c_off").value = c.lightOff ?? "";
+    preencheu = true;
+  }
+  grafico(e.historico || []);
+}
+
+setInterval(() => {
+  if (!ultimo) return;
+  const ti = ultimo.dentro.TimeInstant ? Date.parse(ultimo.dentro.TimeInstant) / 1000 : null;
+  const s = Math.round(Date.now() / 1000 - (ti || ultimo.hora));
+  $("idade").textContent = "última medida há " + (s < 120 ? s + " s" : Math.round(s / 60) + " min");
+  $("idade").className = s > 120 ? "alerta" : "";
+}, 1000);
+
+function grafico(h) {
+  const cv = $("graf"), g = cv.getContext("2d"), W = cv.width, H = cv.height, m = 34;
+  g.clearRect(0, 0, W, H);
+  if (h.length < 2) { g.fillText("aguardando pontos (1 por minuto)", 40, 40); return; }
+  const vals = h.flatMap(p => [p[1], p[2], p[3], p[4]]).filter(v => v !== null && v !== undefined).map(Number);
+  let lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+  const t0 = h[0][0], t1 = h[h.length - 1][0];
+  const X = t => m + (W - m - 8) * (t - t0) / Math.max(1, t1 - t0), Y = v => H - 18 - (H - 26) * (v - lo) / (hi - lo);
+  g.strokeStyle = "#ddd"; g.fillStyle = "#666"; g.font = "11px sans-serif";
+  for (let v = lo; v <= hi; v++) { g.beginPath(); g.moveTo(m, Y(v)); g.lineTo(W, Y(v)); g.stroke(); g.fillText(v + "°", 4, Y(v) + 4); }
+  g.fillText(new Date(t0 * 1000).toLocaleTimeString().slice(0, 5), m, H - 3);
+  g.fillText(new Date(t1 * 1000).toLocaleTimeString().slice(0, 5), W - 40, H - 3);
+  const serie = (i, cor, tracejado) => {
+    g.strokeStyle = cor; g.lineWidth = 2; g.setLineDash(tracejado ? [6, 4] : []); g.beginPath();
+    let ini = false;
+    for (const p of h) { if (p[i] === null || p[i] === undefined) continue; ini ? g.lineTo(X(p[0]), Y(+p[i])) : g.moveTo(X(p[0]), Y(+p[i])); ini = true; }
+    g.stroke(); g.setLineDash([]);
+  };
+  serie(2, "#999"); serie(4, "#c33"); serie(3, "#36c", true); serie(1, "#2f7d3a");
+}
+if (localStorage.me_host) conectar();
+</script>
+</body>
+</html>

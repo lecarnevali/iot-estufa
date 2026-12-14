@@ -1,0 +1,727 @@
+{
+  "info": {
+    "name": "Mini estufa PEL220",
+    "description": "Orion e IoT Agent da mini estufa. Peltier pwm: -100 a 100 (% do máximo do firmware).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "orion",
+      "value": "localhost:1026"
+    },
+    {
+      "key": "iota",
+      "value": "localhost:4041"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Ver o estado",
+      "item": [
+        {
+          "name": "Todas as entidades (resumo)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities?options=keyValues&limit=100",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities"
+              ],
+              "query": [
+                {
+                  "key": "options",
+                  "value": "keyValues"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Configuração da caixa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:MiniGreenhouse:001?options=keyValues",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:MiniGreenhouse:001"
+              ],
+              "query": [
+                {
+                  "key": "options",
+                  "value": "keyValues"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Gêmeo digital",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:DigitalTwin:001?options=keyValues",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:DigitalTwin:001"
+              ],
+              "query": [
+                {
+                  "key": "options",
+                  "value": "keyValues"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Temperatura dentro",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:AirSensor:001?options=keyValues",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:AirSensor:001"
+              ],
+              "query": [
+                {
+                  "key": "options",
+                  "value": "keyValues"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Dispositivos no IoT Agent",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              }
+            ],
+            "url": {
+              "raw": "http://{{iota}}/iot/devices",
+              "protocol": "http",
+              "host": [
+                "{{iota}}"
+              ],
+              "path": [
+                "iot",
+                "devices"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Subscrições",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/subscriptions",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "subscriptions"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Ajustar a configuração",
+      "item": [
+        {
+          "name": "Setpoint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:MiniGreenhouse:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:MiniGreenhouse:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"setpoint\": {\n    \"type\": \"Number\",\n    \"value\": 24\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Modo de controle (fuzzy, histerese, manual)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:MiniGreenhouse:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:MiniGreenhouse:001",
+                "attrs"
+              ]
+            },
+            "description": "manual: o gêmeo para de comandar; use a pasta 3",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"controlMode\": {\n    \"type\": \"Text\",\n    \"value\": \"manual\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Fios do Peltier (aquecer ou resfriar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:MiniGreenhouse:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:MiniGreenhouse:001",
+                "attrs"
+              ]
+            },
+            "description": "Mudar depois de trocar os fios à mão",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"peltierMode\": {\n    \"type\": \"Text\",\n    \"value\": \"aquecer\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Rega (solo mínimo, segundos, intervalo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:MiniGreenhouse:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:MiniGreenhouse:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soilMin\": {\n    \"type\": \"Number\",\n    \"value\": 35\n  },\n  \"irrigationSeconds\": {\n    \"type\": \"Number\",\n    \"value\": 3\n  },\n  \"irrigationInterval\": {\n    \"type\": \"Number\",\n    \"value\": 20\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Luz (cor e horário)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:MiniGreenhouse:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:MiniGreenhouse:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lightColor\": {\n    \"type\": \"Text\",\n    \"value\": \"255,0,180\"\n  },\n  \"lightOn\": {\n    \"type\": \"Number\",\n    \"value\": 6\n  },\n  \"lightOff\": {\n    \"type\": \"Number\",\n    \"value\": 20\n  }\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Comandos diretos (melhor com controle manual)",
+      "item": [
+        {
+          "name": "Peltier: pwm 50",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:Peltier:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:Peltier:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pwm\": {\n    \"type\": \"command\",\n    \"value\": 50\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Peltier: off",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:Peltier:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:Peltier:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"off\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Ventoinhas: on",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:Fan:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:Fan:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"on\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Ventoinhas: off",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:Fan:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:Fan:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"off\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Bomba: regar 3",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:Pump:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:Pump:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"regar\": {\n    \"type\": \"command\",\n    \"value\": 3\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Bomba: off",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:Pump:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:Pump:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"off\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "LED: cor 255,0,180",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:GrowLight:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:GrowLight:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cor\": {\n    \"type\": \"command\",\n    \"value\": \"255,0,180\"\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "LED: off",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "fei"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "/miniestufa"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://{{orion}}/v2/entities/urn:ngsi-ld:GrowLight:001/attrs",
+              "protocol": "http",
+              "host": [
+                "{{orion}}"
+              ],
+              "path": [
+                "v2",
+                "entities",
+                "urn:ngsi-ld:GrowLight:001",
+                "attrs"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"off\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  }\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

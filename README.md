@@ -7,6 +7,7 @@ O controlador recebe as leituras pelo FIWARE Orion e aciona os equipamentos conf
 ## Estrutura
 
 - [Simulado](Simulado/): código, configuração, modelos de dados, testes e documentação da solução.
+- [MiniEstufa](MiniEstufa/): protótipo físico (caixa com Peltier, DHT22 dentro e fora, solo, fita LED, bomba e ventoinhas) com gêmeo digital, controle fuzzy, ESP32 por ESP-NOW e acesso remoto pelo HiveMQ Cloud. Ver o [README](MiniEstufa/README.md) e o [modelo](MiniEstufa/modelo/modelo-mini-estufa.pdf).
 - [Template](Template/): modelos de apresentação e artigo.
 
 ## Como executar

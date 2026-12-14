@@ -1,0 +1,519 @@
+{
+  "uid": "mini-estufa",
+  "title": "Mini estufa PEL220",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "10s",
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Dentro agora",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,1)) AS \"dentro\"\nFROM `miniestufa_urn_ngsi-ld_AirSensor_001_AirSensor`\nWHERE attrName = 'temperature'\nORDER BY recvTimeTs DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Fora agora",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,1)) AS \"fora\"\nFROM `miniestufa_urn_ngsi-ld_AirSensor_002_AirSensor`\nWHERE attrName = 'temperature'\nORDER BY recvTimeTs DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Gêmeo (previsto)",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,1)) AS \"gemeo\"\nFROM `miniestufa_urn_ngsi-ld_DigitalTwin_001_DigitalTwin`\nWHERE attrName = 'predictedTemperature'\nORDER BY recvTimeTs DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Solo agora",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,1)) AS \"solo\"\nFROM `miniestufa_urn_ngsi-ld_SoilSensor_001_SoilSensor`\nWHERE attrName = 'soilMoisture'\nORDER BY recvTimeTs DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Alerta do gêmeo",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", attrValue AS \"alerta\"\nFROM `miniestufa_urn_ngsi-ld_DigitalTwin_001_DigitalTwin`\nWHERE attrName = 'alert'\nORDER BY recvTimeTs DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Temperatura: dentro, fora, gêmeo e setpoint",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"dentro\"\nFROM `miniestufa_urn_ngsi-ld_AirSensor_001_AirSensor`\nWHERE attrName = 'temperature' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"fora\"\nFROM `miniestufa_urn_ngsi-ld_AirSensor_002_AirSensor`\nWHERE attrName = 'temperature' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"gemeo\"\nFROM `miniestufa_urn_ngsi-ld_DigitalTwin_001_DigitalTwin`\nWHERE attrName = 'predictedTemperature' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"setpoint\"\nFROM `miniestufa_urn_ngsi-ld_DigitalTwin_001_DigitalTwin`\nWHERE attrName = 'setpoint' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "spanNulls": true,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Resíduo (medida - gêmeo)",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"residuo\"\nFROM `miniestufa_urn_ngsi-ld_DigitalTwin_001_DigitalTwin`\nWHERE attrName = 'residual' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "spanNulls": true,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Peltier: pedido pelo controle x aplicado pela ESP",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"pedido\"\nFROM `miniestufa_urn_ngsi-ld_DigitalTwin_001_DigitalTwin`\nWHERE attrName = 'controlEffort' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"aplicado\"\nFROM `miniestufa_urn_ngsi-ld_Peltier_001_Peltier`\nWHERE attrName = 'effort' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "spanNulls": true,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Ventoinhas e bomba (1 = ligada)",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", IF(attrValue = 'ON', 1, 0) AS \"ventoinhas\"\nFROM `miniestufa_urn_ngsi-ld_Fan_001_Fan`\nWHERE attrName = 'state' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", IF(attrValue = 'ON', 1, 0) AS \"bomba\"\nFROM `miniestufa_urn_ngsi-ld_Pump_001_Pump`\nWHERE attrName = 'state' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": true,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Umidade do ar: dentro x fora",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"dentro\"\nFROM `miniestufa_urn_ngsi-ld_AirSensor_001_AirSensor`\nWHERE attrName = 'humidity' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"fora\"\nFROM `miniestufa_urn_ngsi-ld_AirSensor_002_AirSensor`\nWHERE attrName = 'humidity' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "spanNulls": true,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Umidade do solo",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-fei"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-fei"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "time_series",
+          "rawSql": "SELECT recvTimeTs/1000 AS \"time\", CAST(attrValue AS DECIMAL(10,2)) AS \"solo\"\nFROM `miniestufa_urn_ngsi-ld_SoilSensor_001_SoilSensor`\nWHERE attrName = 'soilMoisture' AND $__unixEpochFilter(recvTimeTs/1000)\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "spanNulls": true,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "pel220"
+  ]
+}

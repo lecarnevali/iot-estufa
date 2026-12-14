@@ -3,3 +3,10 @@ __pycache__/
 *.py[cod]
 dbml-error.log
 .DS_Store
+# Mini estufa: senhas ficam fora do repo
+segredos.h
+*nuvem.env
+*.aux
+*.log
+*.fls
+*.fdb_latexmk

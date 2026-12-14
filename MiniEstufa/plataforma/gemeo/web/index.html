@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<title>Mini estufa - gemeo digital</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f5f2; color: #222; }
+  header { background: #2f5d3a; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; }
+  #alerta { padding: 4px 10px; border-radius: 4px; background: #3c7a4b; font-size: 14px; }
+  #alerta.ruim { background: #b23b2e; }
+  main { display: grid; grid-template-columns: 640px 1fr; gap: 16px; padding: 16px; }
+  .card { background: #fff; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px #0002; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td { padding: 3px 6px; border-bottom: 1px solid #eee; }
+  td.v { text-align: right; font-variant-numeric: tabular-nums; }
+  label { display: inline-block; width: 140px; font-size: 14px; }
+  input, select, button { font-size: 14px; margin: 3px 0; }
+  button { cursor: pointer; }
+  .idade { color: #888; font-size: 12px; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .girando { animation: gira 0.6s linear infinite; transform-box: fill-box; transform-origin: center; }
+</style>
+</head>
+<body>
+<header><h1>Mini estufa PEL220 · gêmeo digital</h1><span><a style="color:#fff;margin-right:14px" href="/orion" target="_blank">Orion</a><a style="color:#fff;margin-right:14px" href="/iota" target="_blank">IoT Agent</a><a style="color:#fff;margin-right:14px" href="http://localhost:3000" target="_blank">Grafana</a><span id="alerta">carregando...</span></span></header>
+<main>
+  <div class="card">
+    <svg viewBox="0 0 620 400" width="610">
+      <!-- fora -->
+      <text x="470" y="30" font-size="14">FORA</text>
+      <text id="sv-text" x="470" y="52" font-size="22">-- °C</text>
+      <text id="sv-hext" x="470" y="72" font-size="13" fill="#555">-- %</text>
+      <!-- caixa -->
+      <rect x="20" y="20" width="420" height="340" rx="6" fill="#efe6d6" stroke="#8a6d45" stroke-width="5"/>
+      <rect id="sv-ar" x="25" y="25" width="410" height="330" fill="#cfe3f5" opacity="0.6"/>
+      <text x="35" y="48" font-size="14">DENTRO</text>
+      <text id="sv-tin" x="35" y="74" font-size="26">-- °C</text>
+      <text id="sv-hin" x="35" y="94" font-size="13" fill="#555">-- %</text>
+      <text id="sv-prev" x="35" y="114" font-size="13" fill="#6a3d9a">gêmeo: -- °C</text>
+      <!-- parede com Peltier -->
+      <rect x="430" y="140" width="20" height="90" fill="#999"/>
+      <rect id="sv-pelt" x="433" y="150" width="14" height="70" fill="#ccc"/>
+      <text id="sv-pelt-t" x="455" y="260" font-size="13">Peltier --</text>
+      <!-- ventoinhas -->
+      <g id="fan-in" ><circle cx="405" cy="185" r="22" fill="#ddd" stroke="#555"/><path d="M405 185 L405 166 M405 185 L421 195 M405 185 L389 195" stroke="#333" stroke-width="5"/></g>
+      <g id="fan-out"><circle cx="490" cy="185" r="22" fill="#ddd" stroke="#555"/><path d="M490 185 L490 166 M490 185 L506 195 M490 185 L474 195" stroke="#333" stroke-width="5"/></g>
+      <!-- LED -->
+      <rect x="130" y="25" width="160" height="10" fill="#444"/>
+      <polygon id="sv-luz" points="130,35 290,35 330,250 90,250" fill="#ff00b4" opacity="0.18"/>
+      <!-- planta e vaso -->
+      <path d="M210 270 C205 220 200 200 210 170" stroke="#3a7d2b" stroke-width="5" fill="none"/>
+      <ellipse cx="190" cy="185" rx="22" ry="10" fill="#4f9a3a" transform="rotate(-25 190 185)"/>
+      <ellipse cx="232" cy="200" rx="22" ry="10" fill="#4f9a3a" transform="rotate(20 232 200)"/>
+      <polygon points="160,270 260,270 250,340 170,340" fill="#a0522d"/>
+      <rect id="sv-solo" x="162" y="268" width="96" height="10" fill="#6b4a2b"/>
+      <text id="sv-solo-t" x="160" y="356" font-size="13">solo --</text>
+      <!-- reservatorio e bomba -->
+      <rect x="320" y="290" width="70" height="55" fill="#bcdcf0" stroke="#456"/>
+      <circle id="sv-bomba" cx="300" cy="320" r="10" fill="#888"/>
+      <path d="M300 310 L300 260 L250 260" stroke="#4a8fc7" stroke-width="4" fill="none"/>
+      <text x="318" y="285" font-size="12">bomba / reservatório</text>
+    </svg>
+  </div>
+  <div>
+    <div class="card">
+      <b>Medidas e gêmeo</b>
+      <table id="tab"></table>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <b>Configuração</b><br>
+      <label>Setpoint (°C)</label><input id="c-sp" type="number" step="0.5" style="width:70px"><br>
+      <label>Controle</label><select id="c-modo"><option>fuzzy</option><option>histerese</option><option>manual</option></select><br>
+      <label>Fios do Peltier</label><select id="c-pelt"><option>aquecer</option><option>resfriar</option></select><br>
+      <label>Cor da luz (R,G,B)</label><input id="c-cor" style="width:110px"><br>
+      <button onclick="salvar()">Salvar</button>
+      <hr>
+      <b>Comandos manuais</b> <span class="idade">(use com Controle = manual)</span><br>
+      <label>Peltier (%)</label><input id="m-pwm" type="number" value="30" style="width:60px"> <button onclick="cmd('peltier','pwm',+v('m-pwm'))">aplicar</button> <button onclick="cmd('peltier','off')">desligar</button><br>
+      <label>Ventoinhas</label><button onclick="cmd('fan','on')">ligar</button> <button onclick="cmd('fan','off')">desligar</button><br>
+      <label>Regar (s)</label><input id="m-rega" type="number" value="3" style="width:60px"> <button onclick="cmd('bomba','regar',+v('m-rega'))">regar</button><br>
+      <label>Luz</label><button onclick="cmd('led','cor',v('c-cor'))">acender</button> <button onclick="cmd('led','off')">apagar</button><br>
+      <button onclick="fetch('/sincronizar',{method:'POST'})">Ressincronizar gêmeo</button>
+    </div>
+  </div>
+</main>
+<script>
+const E = { tin:'urn:ngsi-ld:AirSensor:001', tex:'urn:ngsi-ld:AirSensor:002', solo:'urn:ngsi-ld:SoilSensor:001',
+            pelt:'urn:ngsi-ld:Peltier:001', fan:'urn:ngsi-ld:Fan:001', led:'urn:ngsi-ld:GrowLight:001',
+            bomba:'urn:ngsi-ld:Pump:001', cfg:'urn:ngsi-ld:MiniGreenhouse:001' };
+const $ = id => document.getElementById(id);
+const v = id => $(id).value;
+const f1 = x => (x === undefined || x === null || x === '') ? '--' : (+x).toFixed(1);
+let primeira = true;
+
+function idade(e) {
+  if (!e || !e.TimeInstant) return '';
+  const s = Math.round((Date.now() - Date.parse(e.TimeInstant)) / 1000);
+  return s + ' s';
+}
+function corTemp(t) {           // 15 degC azul -> 35 degC vermelho
+  const x = Math.max(0, Math.min(1, (t - 15) / 20));
+  return `rgb(${Math.round(80 + 175 * x)},${Math.round(160 - 60 * x)},${Math.round(240 - 200 * x)})`;
+}
+async function cmd(dev, nome, valor = '') {
+  await fetch('/comando', { method: 'POST', body: JSON.stringify({ dev, nome, valor }) });
+}
+async function salvar() {
+  await fetch('/config', { method: 'POST', body: JSON.stringify({
+    setpoint: +v('c-sp'), controlMode: v('c-modo'), peltierMode: v('c-pelt'), lightColor: v('c-cor') }) });
+}
+async function atualiza() {
+  const r = await (await fetch('/estado')).json();
+  const en = r.entidades || {}, g = r.gemeo || {};
+  const tin = en[E.tin] || {}, tex = en[E.tex] || {}, solo = en[E.solo] || {}, pelt = en[E.pelt] || {},
+        fan = en[E.fan] || {}, led = en[E.led] || {}, bomba = en[E.bomba] || {}, cfg = en[E.cfg] || {};
+  $('sv-tin').textContent = f1(tin.temperature) + ' °C';
+  $('sv-hin').textContent = f1(tin.humidity) + ' % UR';
+  $('sv-text').textContent = f1(tex.temperature) + ' °C';
+  $('sv-hext').textContent = f1(tex.humidity) + ' % UR';
+  $('sv-prev').textContent = 'gêmeo: ' + f1(g.predictedTemperature) + ' °C (resíduo ' + f1(g.residual) + ')';
+  if (tin.temperature !== undefined) $('sv-ar').setAttribute('fill', corTemp(+tin.temperature));
+  const u = +(pelt.effort || 0);
+  $('sv-pelt').setAttribute('fill', u > 0 ? '#e0603a' : u < 0 ? '#3a8ee0' : '#ccc');
+  $('sv-pelt-t').textContent = 'Peltier ' + u + ' %';
+  for (const id of ['fan-in', 'fan-out']) $(id).classList.toggle('girando', fan.state === 'ON');
+  const c = (led.color || '0,0,0').split(',').map(Number);
+  $('sv-luz').setAttribute('fill', `rgb(${c})`);
+  $('sv-luz').setAttribute('opacity', c.some(x => x > 0) ? 0.25 : 0);
+  const m = +(solo.soilMoisture || 0);
+  $('sv-solo').setAttribute('fill', `rgb(${Math.round(150 - m)},${Math.round(110 - m * 0.7)},${Math.round(70 - m * 0.4)})`);
+  $('sv-solo-t').textContent = 'solo ' + f1(solo.soilMoisture) + ' %';
+  $('sv-bomba').setAttribute('fill', bomba.state === 'ON' ? '#2a7de1' : '#888');
+  const a = g.alert || '--';
+  $('alerta').textContent = a; $('alerta').classList.toggle('ruim', a !== 'ok');
+  const linhas = [
+    ['Temperatura dentro', f1(tin.temperature) + ' °C', idade(tin)],
+    ['Temperatura fora', f1(tex.temperature) + ' °C', idade(tex)],
+    ['Gêmeo (prevista)', f1(g.predictedTemperature) + ' °C', ''],
+    ['Resíduo (medida − gêmeo)', f1(g.residual) + ' °C', ''],
+    ['Setpoint', f1(g.setpoint) + ' °C', ''],
+    ['Umidade do ar dentro / fora', f1(tin.humidity) + ' / ' + f1(tex.humidity) + ' %', ''],
+    ['Umidade do solo', f1(solo.soilMoisture) + ' %', idade(solo)],
+    ['Peltier (pedido / aplicado)', (g.controlEffort ?? '--') + ' / ' + u + ' %', idade(pelt)],
+    ['Ventoinhas', fan.state || '--', idade(fan)],
+    ['Bomba', bomba.state || '--', idade(bomba)],
+    ['Luz', led.color || '--', idade(led)],
+  ];
+  $('tab').innerHTML = linhas.map(l => `<tr><td>${l[0]}</td><td class="v">${l[1]}</td><td class="idade">${l[2]}</td></tr>`).join('');
+  if (primeira && cfg.setpoint !== undefined) {
+    $('c-sp').value = cfg.setpoint; $('c-modo').value = cfg.controlMode; $('c-pelt').value = cfg.peltierMode; $('c-cor').value = cfg.lightColor;
+    primeira = false;
+  }
+}
+setInterval(() => atualiza().catch(() => {}), 2000);
+atualiza().catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+// Copie para segredos.h e preencha. NAO versionar nem compartilhar segredos.h.
+#pragma once
+#define WIFI_SSID   "NOME_DA_REDE"      // 2,4 GHz (hotspot do celular ou do Windows)
+#define WIFI_SENHA  "SENHA_DA_REDE"
+#define MQTT_HOST   "192.168.0.10"      // IP do PC com o Docker (ipconfig), Mosquitto na 1883
+#define MQTT_PORTA  1883

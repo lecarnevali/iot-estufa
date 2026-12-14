@@ -1,0 +1,159 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{lmodern,booktabs,tabularx,array,amsmath,xcolor,hyperref,enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\setlist{nosep}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+
+\title{Mini estufa com Peltier e gêmeo digital\\\large PEL220 -- Internet das Coisas e Gêmeos Digitais -- modelo do sistema (versão para discussão)}
+\author{Lucas Mateus de Moraes e grupo}
+\date{11 de dezembro de 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\section{O que é}
+Uma caixa pequena com uma planta (feijão no algodão ou mini tomate na terra), aquecida ou resfriada por uma pastilha Peltier presa num corte da parede. Uma ESP32 lê os sensores e aciona os atuadores (o mesmo firmware roda numa ESP8266, usada nos testes em casa). Os dados passam pela plataforma FIWARE das aulas, ficam guardados no MySQL e aparecem no Grafana. Um serviço nosso, o \emph{gêmeo}, roda um modelo térmico da caixa, compara a temperatura prevista com a medida e decide os atuadores (Peltier por lógica fuzzy, ventoinhas, bomba e luz).
+
+O foco é o gêmeo digital e o experimento de controle, não o resultado do cultivo.
+
+\section{Hardware e ligações}
+Tudo de 12~V vem da fonte de bancada e é chaveado por MOSFET com o GND comum ao da ESP. Cargas com motor (ventoinhas e bomba) levam diodo em antiparalelo.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{lLcc}
+\toprule
+Componente & Função & ESP8266 & ESP32 \\
+\midrule
+DHT22 interno & temperatura e umidade do ar dentro da caixa & D5 & 4 \\
+DHT22 externo & temperatura e umidade fora (entrada do modelo) & D6 & 16 \\
+Sensor de solo capacitivo v1.2 & umidade do substrato (ou do algodão) & A0 & 34 \\
+Peltier TEC1-12706 + MOSFET & aquece ou resfria; PWM limitado a 40\,\%; sentido trocado à mão nos fios & D1 & 25 \\
+2 ventoinhas 12~V + MOSFET & circulam o ar nos dissipadores dos dois lados da pastilha & D2 & 26 \\
+Bomba 12~V + MOSFET & leva água do reservatório à planta & D7 & 27 \\
+Fita LED WS2812B 5~V (30 LEDs) & luz de cultivo, cor ajustável; alimentada no VIN & D8 (dados) & 13 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Segurança no firmware: o Peltier desliga se ficar 2~min sem comando da plataforma ou se o ar interno passar de 45\,°C; as ventoinhas ligam sempre que o Peltier está ligado; a bomba roda no máximo 10~s por comando.
+
+\section{Arquitetura}
+\begin{center}
+\begin{tikzpicture}[node distance=9mm and 12mm, every node/.style={font=\small},
+  b/.style={draw, rounded corners, align=center, minimum height=9mm, fill=white},
+  a/.style={-{Stealth}, thick}, a2/.style={{Stealth}-{Stealth}, thick}]
+\node[b, fill=orange!8] (esp) {ESP32 gateway\\USB + ponte serial};
+\node[b, above=of esp, fill=orange!15] (cx) {ESP32 da caixa\\sensores e MOSFETs};
+\node[b, right=of esp] (mq) {Mosquitto\\MQTT 1883};
+\node[b, right=of mq] (ia) {IoT Agent JSON\\4041};
+\node[b, right=of ia, fill=blue!10] (or) {Orion\\NGSI v2, 1026};
+\node[b, below=of or, fill=green!12] (ge) {gêmeo (nosso)\\modelo + fuzzy\\página 5000};
+\node[b, below=of ia] (cy) {Cygnus};
+\node[b, below=of mq] (my) {MySQL};
+\node[b, below=of esp] (gr) {Grafana\\3000};
+\node[b, above=of or] (po) {Postman\\(configuração)};
+\node[b, above=of ia] (mo) {MongoDB};
+\node[b, above=of mq, fill=gray!12] (nu) {HiveMQ Cloud\\MQTT/TLS};
+\node[b, above=of nu, fill=gray!12] (pr) {painel remoto\\(casa)};
+\draw[a2] (cx) -- node[left]{ESP-NOW} (esp);
+\draw[a2] (esp) -- (mq);
+\draw[a2] (mq) -- node[right]{ponte} (nu);
+\draw[a2] (nu) -- (pr);
+\draw[a2] (mq) -- (ia);
+\draw[a2] (ia) -- (or);
+\draw[a2] (or) -- node[right]{lê / comanda} (ge);
+\draw[a] (or) -- (cy);
+\draw[a] (cy) -- (my);
+\draw[a] (my) -- (gr);
+\draw[a] (po) -- (or);
+\draw[-, thin, gray] (mo) -- (or); \draw[-, thin, gray] (mo) -- (ia);
+\end{tikzpicture}
+\end{center}
+Setas duplas: medidas sobem (ESP $\to$ Orion) e comandos descem (Orion $\to$ ESP) pelo mesmo caminho. A ESP32 da caixa fica na fonte, sem Wi-Fi, e fala por ESP-NOW com uma segunda ESP32 ligada no USB do PC servidor; um programa no PC repassa as linhas da serial para o Mosquitto e de volta. O Orion notifica o Cygnus, que grava no MySQL; o Grafana lê do MySQL.
+
+Acesso remoto: um serviço nosso (\emph{remoto}) publica a cada 10~s um resumo do estado e escuta pedidos de ajuste e comando; o Mosquitto faz ponte só desses dois tópicos com um broker na nuvem (HiveMQ Cloud, TLS). Uma página web aberta em casa assina o estado e publica os pedidos, que passam pelo gêmeo e pelo Orion e entram no histórico como qualquer comando. O PC do laboratório só abre conexão de saída; se a internet cair, o controle continua local e só o acesso remoto para.
+
+Tudo roda em contêineres (\texttt{projeto/plataforma/docker-compose.yml}), no Windows com Docker Desktop ou no Linux do laboratório, sem mudança. Para testar sem placa existe a \emph{ESP simulada}, um contêiner que fala nos mesmos tópicos do firmware.
+
+\section{Modelo de dados (NGSI v2)}
+Tenant: \texttt{fiware-service: fei}, \texttt{fiware-servicepath: /miniestufa}, chave do IoT Agent \texttt{miniestufa}. Cada sensor ou atuador é um dispositivo do IoT Agent e uma entidade no Orion, ligada à caixa por \texttt{refGreenhouse}, como na estufa simulada da Aula~8.
+
+\subsection{Entidades dos dispositivos}
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{llLl}
+\toprule
+\texttt{device\_id} & Entidade (\texttt{id} / \texttt{type}) & Atributos (\texttt{object\_id} $\to$ nome, unidade) & Comandos \\
+\midrule
+dhtin & \texttt{AirSensor:001} / AirSensor & t $\to$ temperature (°C), h $\to$ humidity (\%); location = interno & -- \\
+dhtext & \texttt{AirSensor:002} / AirSensor & idem; location = externo & -- \\
+solo & \texttt{SoilSensor:001} / SoilSensor & m $\to$ soilMoisture (\%), a $\to$ adc (leitura bruta) & -- \\
+peltier & \texttt{Peltier:001} / Peltier & p $\to$ effort (\%, $-100$ a $100$; sinal = aquecer/resfriar) & pwm, off \\
+fan & \texttt{Fan:001} / Fan & s $\to$ state (ON/OFF) & on, off \\
+bomba & \texttt{Pump:001} / Pump & s $\to$ state (ON/OFF) & regar (s), off \\
+led & \texttt{GrowLight:001} / GrowLight & c $\to$ color (\texttt{"R,G,B"}) & cor, off \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\noindent Todos os \texttt{id} começam com \texttt{urn:ngsi-ld:}. Estáticos comuns: \texttt{refGreenhouse} e \texttt{deviceModel}.
+
+\subsection{Tópicos MQTT}
+Medidas: \texttt{/json/miniestufa/<device\_id>/attrs}, por exemplo \texttt{\{"t": 24.1, "h": 61.0\}}.
+Comandos: \texttt{/miniestufa/<device\_id>/cmd}, por exemplo \texttt{\{"pwm": 40\}} ou \texttt{\{"regar": 3\}}.
+Resposta: \texttt{/json/miniestufa/<device\_id>/cmdexe}, por exemplo \texttt{\{"pwm": "OK 40"\}}. Envio a cada 5~s.
+
+\subsection{Entidades criadas pela plataforma}
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{lL}
+\toprule
+Entidade & Atributos \\
+\midrule
+\texttt{MiniGreenhouse:001} (configuração; editável pela página ou Postman) &
+name, crop, setpoint (°C, padrão 24), controlMode (fuzzy, histerese, manual), peltierMode (aquecer, resfriar: como os fios estão), soilMin (\%, 35), irrigationSeconds (3), irrigationInterval (min, 20), lightColor (\texttt{"255,0,180"}), lightOn (6~h), lightOff (20~h) \\
+\texttt{DigitalTwin:001} (escrita pelo gêmeo) &
+predictedTemperature (°C), residual (medida $-$ prevista, °C), controlEffort (\%, o que o controle pediu), setpoint, alert (texto), refGreenhouse \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Histórico: uma subscrição manda tudo do \texttt{/miniestufa} ao Cygnus, que grava uma tabela por entidade no banco \texttt{fei} (ex.: \texttt{miniestufa\_urn\_ngsi-ld\_AirSensor\_001\_AirSensor}), uma linha por atributo.
+
+\section{Gêmeo digital}
+Modelo térmico de primeira ordem, com a temperatura externa medida e o esforço que a ESP diz ter aplicado:
+\[
+\frac{dT}{dt} = \frac{T_{ext}-T}{\tau} + K\,u, \qquad u\in[-100,100]\,\%,\quad K = \begin{cases}K_{aq} & u\ge 0\\ K_{res} & u<0\end{cases}
+\]
+Valores iniciais: $\tau = 600$~s, $K_{aq}=1{,}7\times10^{-4}$ e $K_{res}=1{,}0\times10^{-4}$~°C/(s·\%), a trocar pelos do ensaio de degrau. A cada 10~s o gêmeo integra o modelo e calcula o resíduo. Resíduo acima de 2~°C por mais de 1~min gera alerta (ventoinha parada, tampa aberta, Peltier solto). O gêmeo ressincroniza com a medida a cada 30~min ou pelo botão da página.
+
+\section{Controle}
+\textbf{Fuzzy (Sugeno de ordem zero).} Entradas: erro $e=T_{sp}-T$ (5 conjuntos triangulares centrados em $-4,-2,0,2,4$~°C) e variação do erro $\dot e$ (3 conjuntos em $-0{,}3$, $0$ e $0{,}3$~°C/min, calculada pela reta dos últimos 2~min). Saída: esforço do Peltier com singletons $-100,-50,0,50,100$\,\%. Regra: nível da saída = nível de $e$ + nível de $\dot e$, limitado a $\pm2$; defuzzificação pela média ponderada.
+
+\textbf{Histerese (comparação).} Liga a 100\,\% se $e>0{,}5$~°C, desliga dentro da faixa.
+
+\textbf{Sentido.} Como a troca de sentido é feita à mão, o controle só aplica esforço no sentido indicado em \texttt{peltierMode}; se precisar do outro, zera o Peltier e avisa para inverter os fios.
+
+\textbf{Demais atuadores.} Ventoinhas ligadas junto com o Peltier; rega de \texttt{irrigationSeconds} quando o solo cai abaixo de \texttt{soilMin}, no máximo uma a cada \texttt{irrigationInterval}; luz com a cor configurada entre \texttt{lightOn} e \texttt{lightOff}.
+
+\section{Experimentos previstos}
+\begin{enumerate}
+\item Degrau em malha aberta (Peltier fixo, modo manual) para ajustar $\tau$, $K_{aq}$ e $K_{res}$.
+\item Linha de base sem controle.
+\item Histerese $\times$ fuzzy no mesmo setpoint: erro médio, sobressinal, tempo de subida, energia (soma do esforço).
+\item Falha provocada (desligar a ventoinha ou abrir a tampa): tempo até o alerta do gêmeo.
+\item Latência sensor $\to$ Orion $\to$ comando $\to$ ESP.
+\end{enumerate}
+
+\section{Pontos em aberto}
+\begin{itemize}
+\item Modelos dos MOSFETs (precisam conduzir com 3,3~V no gate, como o IRLZ44N; senão, transistor para levar o gate a 12~V).
+\item Calibração do sensor de solo (leitura seco e molhado).
+\item Cultivo: feijão no algodão (germina em poucos dias) ou mini tomate na terra.
+\end{itemize}
+
+\end{document}

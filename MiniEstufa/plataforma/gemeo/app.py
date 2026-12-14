@@ -1,0 +1,421 @@
+"""
+PEL220 - Mini estufa com Peltier - servico "gemeo"
+
+Faz tres coisas, a cada PERIODO segundos:
+  1. le do Orion as medidas da caixa (os dispositivos que a ESP publica pelo IoT Agent);
+  2. roda o gemeo digital: um modelo termico de primeira ordem que preve a temperatura
+     interna a partir da externa e do esforco do Peltier, e compara com a medida (residuo);
+  3. decide os atuadores (Peltier por fuzzy ou histerese, ventoinhas, bomba e LED) e manda
+     os comandos pelo Orion (Orion -> IoT Agent -> MQTT -> ESP).
+
+Na partida provisiona tudo (grupo de servico, dispositivos, entidades e subscricao do Cygnus).
+Serve a pagina do gemeo em http://localhost:5000 e o estado em /estado.
+
+So biblioteca padrao.
+"""
+
+import json
+import math
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ORION = os.getenv("ORION", "http://localhost:1026")
+IOTA = os.getenv("IOTA", "http://localhost:4041")
+CYGNUS = os.getenv("CYGNUS", "http://cygnus:5050/notify")
+SERVICE = os.getenv("SERVICE", "fei")
+SERVICEPATH = os.getenv("SERVICEPATH", "/miniestufa")
+APIKEY = os.getenv("APIKEY", "miniestufa")
+PERIODO = float(os.getenv("PERIODO", "10"))
+PORTA = int(os.getenv("PORTA", "5000"))
+FUSO = timezone(timedelta(hours=-3))
+PASTA = os.path.dirname(os.path.abspath(__file__))
+
+ESTUFA = "urn:ngsi-ld:MiniGreenhouse:001"
+GEMEO = "urn:ngsi-ld:DigitalTwin:001"
+
+# --- 1. Dispositivos (o mesmo que esta no modelo de dados) -------------------------
+# device_id, entidade, tipo, atributos (object_id, nome, tipo), estaticos extras, comandos
+DISPOSITIVOS = [
+    ("dhtin", "urn:ngsi-ld:AirSensor:001", "AirSensor",
+     [("t", "temperature", "Number"), ("h", "humidity", "Number")],
+     {"location": "interno", "deviceModel": "DHT22"}, []),
+    ("dhtext", "urn:ngsi-ld:AirSensor:002", "AirSensor",
+     [("t", "temperature", "Number"), ("h", "humidity", "Number")],
+     {"location": "externo", "deviceModel": "DHT22"}, []),
+    ("solo", "urn:ngsi-ld:SoilSensor:001", "SoilSensor",
+     [("m", "soilMoisture", "Number"), ("a", "adc", "Number")],
+     {"deviceModel": "Capacitive Soil Moisture v1.2"}, []),
+    ("peltier", "urn:ngsi-ld:Peltier:001", "Peltier",
+     [("p", "effort", "Number")],
+     {"deviceModel": "TEC1-12706"}, ["pwm", "off"]),
+    ("fan", "urn:ngsi-ld:Fan:001", "Fan",
+     [("s", "state", "Text")],
+     {"deviceModel": "2 x cooler 12 V"}, ["on", "off"]),
+    ("led", "urn:ngsi-ld:GrowLight:001", "GrowLight",
+     [("c", "color", "Text")],
+     {"deviceModel": "Fita WS2812B 30 LEDs"}, ["cor", "off"]),
+    ("bomba", "urn:ngsi-ld:Pump:001", "Pump",
+     [("s", "state", "Text")],
+     {"deviceModel": "bomba 12 V"}, ["regar", "off"]),
+]
+ID = {d[0]: d[1] for d in DISPOSITIVOS}
+
+# Configuracao da caixa: entidade no Orion, editavel pela pagina ou pelo Postman.
+CONFIG_PADRAO = {
+    "name": ("Text", "Mini estufa PEL220"),
+    "crop": ("Text", "feijao"),
+    "setpoint": ("Number", 24.0),          # degC, faixa boa para feijao (18 a 25)
+    "controlMode": ("Text", "fuzzy"),      # fuzzy, histerese ou manual
+    "peltierMode": ("Text", "aquecer"),    # lado quente para dentro (aquecer) ou fios invertidos (resfriar)
+    "soilMin": ("Number", 35.0),           # % abaixo do qual rega
+    "irrigationSeconds": ("Number", 3),    # s de bomba por rega
+    "irrigationInterval": ("Number", 20),  # min entre regas
+    "lightColor": ("Text", "255,0,180"),   # R,G,B (o Orion nao aceita parenteses nem ponto e virgula)
+    "lightOn": ("Number", 6),              # hora que acende
+    "lightOff": ("Number", 20),            # hora que apaga
+}
+
+# --- 2. HTTP ------------------------------------------------------------------------
+CAB = {"fiware-service": SERVICE, "fiware-servicepath": SERVICEPATH}
+
+
+def http(metodo, url, corpo=None, cab=None):
+    h = dict(CAB, **(cab or {}))
+    dados = None
+    if corpo is not None:
+        dados = json.dumps(corpo).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=dados, headers=h, method=metodo)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            txt = r.read().decode()
+            return r.status, (json.loads(txt) if txt else None)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+def esperar(url, nome):
+    while True:
+        try:
+            urllib.request.urlopen(url, timeout=5)
+            return
+        except urllib.error.HTTPError:
+            return  # respondeu, mesmo que com erro: esta no ar
+        except Exception:
+            print(f"esperando {nome}...", flush=True)
+            time.sleep(3)
+
+
+# --- 3. Provisionamento ---------------------------------------------------------------
+def provisionar():
+    esperar(f"{ORION}/version", "Orion")
+    esperar(f"{IOTA}/iot/about", "IoT Agent")
+
+    grupo = {"apikey": APIKEY, "cbroker": ORION, "entity_type": "Thing", "resource": "/iot/json"}
+    s, r = http("POST", f"{IOTA}/iot/services", {"services": [grupo]})
+    print("grupo de servico:", s, flush=True)
+
+    for dev, ent, tipo, attrs, estat, cmds in DISPOSITIVOS:
+        corpo = {
+            "device_id": dev, "apikey": APIKEY, "entity_name": ent, "entity_type": tipo,
+            "transport": "MQTT",
+            "attributes": [{"object_id": o, "name": n, "type": t} for o, n, t in attrs],
+            "static_attributes": [{"name": "refGreenhouse", "type": "Relationship", "value": ESTUFA}]
+            + [{"name": k, "type": "Text", "value": v} for k, v in estat.items()],
+        }
+        if cmds:
+            corpo["commands"] = [{"name": c, "type": "command"} for c in cmds]
+        s, r = http("POST", f"{IOTA}/iot/devices", {"devices": [corpo]})
+        print(f"dispositivo {dev}:", s, "" if s in (201, 409) else r, flush=True)
+
+    # Estufa (configuracao): so cria o que falta, para nao apagar o que foi ajustado
+    s, atual = http("GET", f"{ORION}/v2/entities/{ESTUFA}?options=keyValues")
+    atual = atual if s == 200 else {}
+    novos = {k: {"type": t, "value": v} for k, (t, v) in CONFIG_PADRAO.items() if k not in atual}
+    if s != 200:
+        http("POST", f"{ORION}/v2/entities", dict(id=ESTUFA, type="MiniGreenhouse", **novos))
+    elif novos:
+        http("POST", f"{ORION}/v2/entities/{ESTUFA}/attrs", novos)
+
+    # Historico: tudo do /miniestufa vai para o Cygnus (MySQL)
+    s, subs = http("GET", f"{ORION}/v2/subscriptions")
+    if not any(x.get("description") == "miniestufa para cygnus" for x in (subs or [])):
+        sub = {
+            "description": "miniestufa para cygnus",
+            "subject": {"entities": [{"idPattern": ".*"}]},
+            "notification": {"http": {"url": CYGNUS}, "attrsFormat": "normalized",
+                             "attrs": ["temperature", "humidity", "soilMoisture", "adc", "effort",
+                                       "state", "color", "predictedTemperature", "residual",
+                                       "controlEffort", "setpoint", "alert"]},
+        }
+        s, r = http("POST", f"{ORION}/v2/subscriptions", sub)
+        print("subscricao cygnus:", s, "" if s == 201 else r, flush=True)
+
+
+# --- 4. Gemeo digital: modelo termico de primeira ordem -------------------------------
+# dT/dt = (Text - T) / TAU + K * u        u = esforco do Peltier, -100 (resfria) a +100 (aquece)
+# Valores iniciais chutados; o ensaio de degrau (experimento a) da os valores da nossa caixa.
+MODELO = {"tau": 600.0, "k_aquece": 1.7e-4, "k_resfria": 1.0e-4}
+
+
+class Gemeo:
+    def __init__(self):
+        self.t_prev = None
+        self.residuo = 0.0
+        self.fora = 0           # ciclos seguidos com |residuo| > 2
+        self.ultimo_sync = 0.0
+
+    def passo(self, t_med, t_ext, u, dt):
+        if self.t_prev is None or time.time() - self.ultimo_sync > 1800:
+            self.sincronizar(t_med)
+        k = MODELO["k_aquece"] if u >= 0 else MODELO["k_resfria"]
+        self.t_prev += dt * ((t_ext - self.t_prev) / MODELO["tau"] + k * u)
+        self.residuo = t_med - self.t_prev
+        self.fora = self.fora + 1 if abs(self.residuo) > 2.0 else 0
+
+    def sincronizar(self, t_med):
+        self.t_prev = t_med
+        self.ultimo_sync = time.time()
+        self.fora = 0
+
+
+# --- 5. Controle fuzzy (Sugeno de ordem zero) -----------------------------------------
+def tri(x, a, b, c):
+    """Pertinencia triangular; a == b ou b == c fazem ombro."""
+    if x <= a:
+        return 1.0 if a == b else 0.0
+    if x >= c:
+        return 1.0 if b == c else 0.0
+    return (x - a) / (b - a) if x < b else (c - x) / (c - b)
+
+
+# erro = setpoint - T (degC): positivo = caixa fria, precisa aquecer
+ERRO = {-2: (-4, -4, -2), -1: (-4, -2, 0), 0: (-1, 0, 1), 1: (0, 2, 4), 2: (2, 4, 4)}
+# variacao do erro (degC/min): positivo = esfriando
+DERRO = {-1: (-0.3, -0.3, 0), 0: (-0.3, 0, 0.3), 1: (0, 0.3, 0.3)}
+SAIDA = {-2: -100, -1: -50, 0: 0, 1: 50, 2: 100}   # esforco do Peltier, %
+
+
+def fuzzy(erro, derro):
+    """Regra: nivel da saida = nivel do erro + nivel da variacao (limitado a -2..2)."""
+    num = den = 0.0
+    for ie, fe in ERRO.items():
+        me = tri(erro, *fe)
+        for idd, fd in DERRO.items():
+            w = min(me, tri(derro, *fd))
+            if w > 0:
+                num += w * SAIDA[max(-2, min(2, ie + idd))]
+                den += w
+    return num / den if den else 0.0
+
+
+# --- 6. Laco principal ------------------------------------------------------------------
+estado = {"inicio": time.time()}
+trava = threading.Lock()
+gemeo = Gemeo()
+
+
+def ler_tudo():
+    s, ents = http("GET", f"{ORION}/v2/entities?options=keyValues&limit=100")
+    return {e["id"]: e for e in ents} if s == 200 else {}
+
+
+def comando(dev, nome, valor=""):
+    s, r = http("PATCH", f"{ORION}/v2/entities/{ID[dev]}/attrs",
+                {nome: {"type": "command", "value": valor}})
+    print(f"comando {dev}.{nome}={valor!r}: {s}", flush=True)
+    return s
+
+
+def num(e, attr):
+    try:
+        return float(e.get(attr))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def idade(e):
+    """Segundos desde a ultima medida (TimeInstant do IoT Agent)."""
+    ti = (e or {}).get("TimeInstant")
+    if not ti:
+        return 1e9
+    try:
+        return time.time() - datetime.fromisoformat(ti.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 1e9
+
+
+class Controle:
+    def __init__(self):
+        self.ult = {}           # ultimo comando enviado: (valor, instante)
+        self.ult_rega = 0.0
+        self.hist = []          # (instante, temperatura) dos ultimos 2 min, para a derivada
+        self.u = 0.0
+
+    def manda(self, dev, nome, valor, refresco=60):
+        """Envia so quando muda ou a cada 'refresco' s (a ESP desliga o Peltier sem comando por 2 min)."""
+        chave = dev
+        v_ant, quando = self.ult.get(chave, (None, 0))
+        if v_ant != (nome, valor) or time.time() - quando > refresco:
+            if comando(dev, nome, valor) in (200, 204):
+                self.ult[chave] = ((nome, valor), time.time())
+
+    def ciclo(self, ents, dt):
+        cfg = ents.get(ESTUFA, {})
+        tin = num(ents.get(ID["dhtin"], {}), "temperature")
+        tex = num(ents.get(ID["dhtext"], {}), "temperature")
+        solo = num(ents.get(ID["solo"], {}), "soilMoisture")
+        sp = float(cfg.get("setpoint", 24))
+        modo = cfg.get("controlMode", "fuzzy")
+        sentido = cfg.get("peltierMode", "aquecer")
+        avisos = []
+
+        sem_dado = [n for n in ("dhtin", "dhtext", "solo") if idade(ents.get(ID[n])) > 60]
+        if sem_dado:
+            avisos.append("sem dados de " + ", ".join(sem_dado))
+
+        # Peltier
+        u = 0.0
+        if tin is not None and "dhtin" not in sem_dado:
+            # derivada pela reta dos ultimos 2 min: o DHT22 tem ruido de +-0,2 degC, e a
+            # diferenca entre duas leituras de 10 s daria +-1 degC/min de mentira
+            agora = time.time()
+            self.hist = [(a, b) for a, b in self.hist if agora - a < 120] + [(agora, tin)]
+            erro = sp - sum(b for _, b in self.hist[-3:]) / len(self.hist[-3:])
+            derro = 0.0
+            if len(self.hist) >= 4:
+                ma = sum(a for a, _ in self.hist) / len(self.hist)
+                mb = sum(b for _, b in self.hist) / len(self.hist)
+                sxx = sum((a - ma) ** 2 for a, _ in self.hist)
+                derro = -60 * sum((a - ma) * (b - mb) for a, b in self.hist) / sxx
+            if modo == "fuzzy":
+                u = fuzzy(erro, derro)
+                if abs(u) < 5:      # zona morta: nao fica ligando o Peltier a 2 %, 3 %
+                    u = 0.0
+            elif modo == "histerese":
+                u = 100.0 if erro > 0.5 else (-100.0 if erro < -0.5 else 0.0)
+            if modo != "manual":
+                if sentido == "aquecer" and u < 0:
+                    if erro < -1:
+                        avisos.append("caixa quente demais: inverter os fios do Peltier para resfriar")
+                    u = 0.0
+                elif sentido == "resfriar" and u > 0:
+                    if erro > 1:
+                        avisos.append("caixa fria demais: inverter os fios do Peltier para aquecer")
+                    u = 0.0
+        if modo != "manual":
+            u = round(u)
+            self.u = u
+            if u == 0:
+                self.manda("peltier", "off", "", refresco=60)
+            else:
+                self.manda("peltier", "pwm", u, refresco=30)
+            self.manda("fan", "on" if u != 0 else "off", "", refresco=120)
+
+        # Irrigacao
+        if solo is not None and "solo" not in sem_dado and modo != "manual":
+            if solo < float(cfg.get("soilMin", 35)) and \
+                    time.time() - self.ult_rega > 60 * float(cfg.get("irrigationInterval", 20)):
+                comando("bomba", "regar", int(cfg.get("irrigationSeconds", 3)))
+                self.ult_rega = time.time()
+
+        # Luz: fotoperiodo
+        hora = datetime.now(FUSO).hour
+        acesa = float(cfg.get("lightOn", 6)) <= hora < float(cfg.get("lightOff", 20))
+        if modo != "manual":
+            if acesa:
+                self.manda("led", "cor", cfg.get("lightColor", "255,0,180"), refresco=300)
+            else:
+                self.manda("led", "off", "", refresco=300)
+
+        # Gemeo: usa o esforco que a ESP diz que aplicou (e nao o pedido)
+        u_real = num(ents.get(ID["peltier"], {}), "effort") or 0.0
+        if tin is not None and tex is not None:
+            gemeo.passo(tin, tex, u_real, dt)
+            if gemeo.fora >= 6:
+                avisos.append("caixa fora do previsto pelo gemeo ha mais de 1 min: ventoinha, tampa aberta ou Peltier?")
+
+        alerta = " | ".join(avisos) if avisos else "ok"
+        twin = {
+            "id": GEMEO, "type": "DigitalTwin",
+            "refGreenhouse": {"type": "Relationship", "value": ESTUFA},
+            "predictedTemperature": {"type": "Number", "value": round(gemeo.t_prev, 2) if gemeo.t_prev is not None else None},
+            "residual": {"type": "Number", "value": round(gemeo.residuo, 2)},
+            "controlEffort": {"type": "Number", "value": self.u},
+            "setpoint": {"type": "Number", "value": sp},
+            "alert": {"type": "Text", "value": alerta.replace("(", "").replace(")", "")},
+        }
+        http("POST", f"{ORION}/v2/entities?options=upsert,forcedUpdate", twin)
+        with trava:
+            estado.update(entidades=ents, gemeo={k: v["value"] for k, v in twin.items() if isinstance(v, dict)},
+                          modelo=MODELO, atualizado=time.time())
+
+
+def laco():
+    provisionar()
+    ctl = Controle()
+    t0 = time.time()
+    while True:
+        time.sleep(PERIODO)
+        dt = time.time() - t0
+        t0 = time.time()
+        try:
+            ctl.ciclo(ler_tudo(), dt)
+        except Exception as e:  # nao derrubar o servico por um ciclo ruim
+            print("erro no ciclo:", repr(e), flush=True)
+
+
+# --- 7. Pagina --------------------------------------------------------------------------
+class Pagina(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def responde(self, codigo, corpo, tipo="application/json"):
+        b = corpo if isinstance(corpo, bytes) else corpo.encode()
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        # Atalhos de leitura para o navegador (o Orion pede os cabecalhos fiware-service)
+        atalhos = {"/orion": f"{ORION}/v2/entities?options=keyValues&limit=100",
+                   "/orion/completo": f"{ORION}/v2/entities?limit=100",
+                   "/orion/subscricoes": f"{ORION}/v2/subscriptions",
+                   "/iota": f"{IOTA}/iot/devices", "/iota/grupos": f"{IOTA}/iot/services"}
+        if self.path in atalhos:
+            s, r = http("GET", atalhos[self.path])
+            self.responde(200, json.dumps(r, indent=2, ensure_ascii=False))
+        elif self.path.startswith("/estado"):
+            with trava:
+                self.responde(200, json.dumps(estado, default=str))
+        else:
+            with open(os.path.join(PASTA, "web", "index.html"), "rb") as f:
+                self.responde(200, f.read(), "text/html")
+
+    def do_POST(self):
+        corpo = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.path == "/config":       # {"setpoint": 22, "controlMode": "manual", ...}
+            attrs = {k: {"type": CONFIG_PADRAO[k][0], "value": v} for k, v in corpo.items() if k in CONFIG_PADRAO}
+            s, r = http("POST", f"{ORION}/v2/entities/{ESTUFA}/attrs", attrs)
+            self.responde(200, json.dumps({"orion": s}))
+        elif self.path == "/comando":    # {"dev": "bomba", "nome": "regar", "valor": 3}
+            s = comando(corpo["dev"], corpo["nome"], corpo.get("valor", ""))
+            self.responde(200, json.dumps({"orion": s}))
+        elif self.path == "/sincronizar":
+            gemeo.t_prev = None
+            self.responde(200, "{}")
+        else:
+            self.responde(404, "{}")
+
+
+if __name__ == "__main__":
+    threading.Thread(target=laco, daemon=True).start()
+    print(f"gemeo: pagina em http://localhost:{PORTA}", flush=True)
+    ThreadingHTTPServer(("", PORTA), Pagina).serve_forever()

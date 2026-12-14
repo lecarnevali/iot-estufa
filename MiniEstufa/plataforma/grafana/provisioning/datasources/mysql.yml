@@ -1,0 +1,16 @@
+# Fonte de dados criada na partida: o banco fei que o Cygnus grava
+apiVersion: 1
+datasources:
+  - name: MySQL (historico fei)
+    uid: mysql-fei
+    type: mysql
+    access: proxy
+    url: mysql-db:3306
+    user: root
+    jsonData:
+      database: fei
+      maxOpenConns: 10
+    secureJsonData:
+      password: "123"
+    isDefault: true
+    editable: false

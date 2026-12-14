@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: mini-estufa
+    folder: Mini estufa
+    type: file
+    disableDeletion: true
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/paineis

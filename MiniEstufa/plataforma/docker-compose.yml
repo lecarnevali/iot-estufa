@@ -1,0 +1,189 @@
+# PEL220 - Mini estufa com Peltier e gemeo digital
+# Mesma plataforma FIWARE das aulas 6 a 8, com o nosso tenant e dois servicos nossos:
+#   gemeo         provisiona tudo, roda o modelo termico (gemeo), o fuzzy e a pagina http://localhost:5000
+#   esp-simulada  a caixa inteira em software (perfil "simulado"), para testar sem a placa
+#   remoto        resumo do estado e pedidos da pagina remota (ponte do Mosquitto com a nuvem)
+#
+# Subir tudo com a ESP simulada:   docker compose --profile simulado up -d --build
+# Subir com a placa de verdade:    docker compose up -d --build        (sem a simulada)
+# Parar:                           docker compose --profile simulado down
+# Zerar historico e entidades:     docker compose --profile simulado down -v
+#
+# Enderecos no PC: Orion 1026 · IoT Agent 4041 · MQTT 1883 · Grafana 3000 (abre direto no painel) · gemeo 5000
+# Tenant: fiware-service fei, fiware-servicepath /miniestufa, chave do IoT Agent: miniestufa
+# Nao rodar junto com a pilha da aula: usa as mesmas portas.
+
+x-tenant: &tenant
+  SERVICE: fei
+  SERVICEPATH: /miniestufa
+  APIKEY: miniestufa
+
+services:
+  orion:
+    image: quay.io/fiware/orion:4.1.0
+    hostname: orion
+    container_name: me-orion
+    depends_on:
+      mongo-db:
+        condition: service_healthy
+    ports: ["1026:1026"]
+    command: -dbURI mongodb://mongo-db -logLevel WARN
+    healthcheck:
+      test: curl --fail -s http://orion:1026/version || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mongo-db:
+    image: mongo:6.0
+    hostname: mongo-db
+    container_name: me-mongo
+    volumes: [mongo-db:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    hostname: mosquitto
+    container_name: me-mosquitto
+    ports: ["1883:1883"]
+    # Ponte com a nuvem: so liga se existir o arquivo com NUVEM_HOST etc. FORA da pasta do
+    # projeto (tem senha): Windows %USERPROFILE%\miniestufa-nuvem.env, Linux ~/miniestufa-nuvem.env
+    env_file:
+      - path: ${USERPROFILE:-${HOME}}/miniestufa-nuvem.env
+        required: false
+    entrypoint: ["sh", "/iniciar.sh"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./mosquitto/iniciar.sh:/iniciar.sh:ro
+      - mosquitto-data:/mosquitto/data
+
+  iot-agent:
+    image: quay.io/fiware/iotagent-json:3.7.0-distroless
+    hostname: iot-agent-json
+    container_name: me-iot-agent
+    depends_on:
+      orion:
+        condition: service_healthy
+      mongo-db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    ports: ["4041:4041"]
+    environment:
+      - IOTA_CB_HOST=orion
+      - IOTA_CB_PORT=1026
+      - IOTA_NORTH_PORT=4041
+      - IOTA_REGISTRY_TYPE=mongodb
+      - IOTA_LOG_LEVEL=WARN
+      - IOTA_MONGO_HOST=mongo-db
+      - IOTA_MONGO_PORT=27017
+      - IOTA_MONGO_DB=iotagentjson
+      - IOTA_MQTT_HOST=mosquitto
+      - IOTA_MQTT_PORT=1883
+      - IOTA_DEFAULT_TRANSPORT=MQTT
+      - IOTA_PROVIDER_URL=http://iot-agent-json:4041
+      - IOTA_DEFAULT_RESOURCE=/iot/json
+      - IOTA_TIMESTAMP=true
+      - IOTA_CB_NGSI_VERSION=v2
+      - IOTA_AUTOCAST=true
+
+  cygnus:
+    image: quay.io/fiware/cygnus-ngsi:3.11.0
+    hostname: cygnus
+    container_name: me-cygnus
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    environment:
+      - CYGNUS_MYSQL_SERVICE_PORT=5050
+      - CYGNUS_MYSQL_HOST=mysql-db
+      - CYGNUS_MYSQL_PORT=3306
+      - CYGNUS_MYSQL_USER=root
+      - CYGNUS_MYSQL_PASS=123
+      - CYGNUS_SERVICE_PORT=5050
+      - CYGNUS_API_PORT=5080
+      - CYGNUS_LOG_LEVEL=WARN
+
+  mysql-db:
+    image: mysql:8.0
+    hostname: mysql-db
+    container_name: me-mysql
+    ports: ["3306:3306"]
+    environment:
+      - MYSQL_ROOT_PASSWORD=123
+      - MYSQL_ROOT_HOST=%
+    volumes: [mysql-db:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p123"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    hostname: grafana
+    container_name: me-grafana
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports: ["3000:3000"]
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/paineis/mini_estufa.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/paineis:/etc/grafana/paineis:ro
+      - grafana-data:/var/lib/grafana
+
+  gemeo:
+    build: ./gemeo
+    image: miniestufa/gemeo
+    hostname: gemeo
+    container_name: me-gemeo
+    depends_on:
+      orion:
+        condition: service_healthy
+      iot-agent:
+        condition: service_started
+    ports: ["5000:5000"]
+    environment:
+      <<: *tenant
+      ORION: http://orion:1026
+      IOTA: http://iot-agent-json:4041
+      CYGNUS: http://cygnus:5050/notify
+      PERIODO: "10"          # s entre decisoes do controle
+      PORTA: "5000"
+
+  remoto:
+    build: ./remoto
+    image: miniestufa/remoto
+    container_name: me-remoto
+    depends_on: [mosquitto, gemeo]
+    environment:
+      MQTT_HOST: mosquitto
+      GEMEO: http://gemeo:5000
+      PERIODO: "10"
+
+  esp-simulada:
+    profiles: ["simulado"]
+    build: ./esp_simulada
+    image: miniestufa/esp-simulada
+    container_name: me-esp-simulada
+    depends_on: [mosquitto, gemeo]
+    environment:
+      <<: *tenant
+      MQTT_HOST: mosquitto
+      INTERVALO: "5"
+      ACELERACAO: "10"       # 10 s da caixa por segundo real
+
+volumes:
+  mongo-db:
+  mosquitto-data:
+  mysql-db:
+  grafana-data:
