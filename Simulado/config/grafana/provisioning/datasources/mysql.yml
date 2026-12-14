@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: Histórico da estufa
+    uid: mysql-estufa
+    type: mysql
+    access: proxy
+    url: mysql-db:3306
+    user: grafana
+    jsonData:
+      database: estufa
+      timeInterval: 2s
+      maxOpenConns: 5
+    secureJsonData:
+      password: estufa-leitura
+    isDefault: true
+    editable: false

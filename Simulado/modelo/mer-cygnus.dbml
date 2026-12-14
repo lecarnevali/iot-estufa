@@ -1,0 +1,94 @@
+Project MER_Cygnus {
+  Note: 'Histórico das estufas no MySQL. Cada tabela representa uma view e as chaves descrevem o grão lógico.'
+}
+
+Table dim_fazenda {
+  Note: 'Uma linha por fazenda'
+  fazenda_id varchar [pk]
+  nome varchar [not null]
+}
+
+Table dim_cultivo {
+  Note: 'Uma linha por cultura'
+  cultivo_id varchar [pk]
+  nome varchar [not null]
+}
+
+Table dim_tipo_atuador {
+  Note: 'Uma linha por categoria de atuador'
+  tipo_atuador_id varchar [pk]
+  nome varchar [not null]
+}
+
+Table dim_estufa {
+  Note: 'Filtro e nome de exibição'
+  estufa_id varchar [pk]
+  nome varchar [not null]
+  fazenda_id varchar [not null]
+  cultivo_id varchar [not null]
+  perfil_simulado varchar [not null]
+}
+
+Table dim_atuador {
+  Note: 'Dois ventiladores e uma bomba por estufa'
+  dispositivo_id varchar [pk]
+  estufa_id varchar [not null]
+  nome varchar [not null]
+  tipo_atuador_id varchar [not null]
+}
+
+Table dim_sensor {
+  Note: 'Dois sensores por estufa: ar e solo'
+  sensor_id varchar [pk]
+  estufa_id varchar [not null]
+  nome varchar [not null]
+  grandeza varchar [not null, note: 'Atributo measures do Orion']
+  unidade varchar [not null, note: 'Código UN/CEFACT do atributo unit']
+  coluna_fato varchar [not null, note: 'Coluna da fato_amostra_estufa com a leitura']
+}
+
+Table fato_amostra_estufa {
+  Note: 'Uma linha por estufa e amostra'
+  estufa_id varchar [not null]
+  fazenda_id varchar [not null, note: 'Replicada da estufa']
+  cultivo_id varchar [not null, note: 'Replicada da estufa']
+  amostra_ms bigint [not null]
+  instante_utc datetime(3) [not null]
+  temperatura_c decimal(8,2) [note: 'Temperatura medida']
+  umidade_solo_pct decimal(8,2) [note: 'Umidade do solo medida']
+
+  indexes {
+    (estufa_id, amostra_ms) [pk]
+  }
+}
+
+Table fato_estado_atuador {
+  Note: 'Primeiro estado e mudanças por dispositivo'
+  dispositivo_id varchar [not null]
+  estufa_id varchar [not null, note: 'Replicada do atuador']
+  fazenda_id varchar [not null, note: 'Replicada da estufa']
+  cultivo_id varchar [not null, note: 'Replicada da estufa']
+  tipo_atuador_id varchar [not null, note: 'Replicada do atuador']
+  recebido_ms bigint [not null]
+  instante_utc datetime(3) [not null]
+  ligado integer [not null, note: '1 = ON, 0 = OFF']
+  ligado_anterior integer [note: 'Nulo para o primeiro registro']
+
+  indexes {
+    (dispositivo_id, recebido_ms) [pk]
+  }
+}
+
+Ref: dim_fazenda.fazenda_id < dim_estufa.fazenda_id
+Ref: dim_cultivo.cultivo_id < dim_estufa.cultivo_id
+Ref: dim_tipo_atuador.tipo_atuador_id < dim_atuador.tipo_atuador_id
+Ref: dim_estufa.estufa_id < dim_atuador.estufa_id
+Ref: dim_estufa.estufa_id < dim_sensor.estufa_id
+Ref: dim_estufa.estufa_id < fato_amostra_estufa.estufa_id
+Ref: dim_atuador.dispositivo_id < fato_estado_atuador.dispositivo_id
+Ref: dim_fazenda.fazenda_id < fato_amostra_estufa.fazenda_id
+Ref: dim_cultivo.cultivo_id < fato_amostra_estufa.cultivo_id
+Ref: dim_estufa.estufa_id < fato_estado_atuador.estufa_id
+Ref: dim_fazenda.fazenda_id < fato_estado_atuador.fazenda_id
+Ref: dim_cultivo.cultivo_id < fato_estado_atuador.cultivo_id
+Ref: dim_tipo_atuador.tipo_atuador_id < fato_estado_atuador.tipo_atuador_id

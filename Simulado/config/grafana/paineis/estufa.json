@@ -1,0 +1,164 @@
+{
+  "uid": "estufa-iot",
+  "title": "Estufa IoT",
+  "tags": [
+    "simulação"
+  ],
+  "description": "Histórico gerado pela estufa simulada e registrado via Orion e Cygnus.",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Temperatura do ar",
+      "description": "Para o operador: a ventilação traz a temperatura de volta à faixa de 26–29 °C?",
+      "type": "timeseries",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-estufa"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-estufa"
+          },
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  recvTimeTs / 1000 AS time,\n  CAST(attrValue AS DECIMAL(8,2)) AS value,\n  SUBSTRING_INDEX(SUBSTRING_INDEX(entityId, ':', -1), '-', 1) AS metric\nFROM estufa.estufa\nWHERE entityType = 'Sensor' AND entityId LIKE '%-Temperature' AND attrName = 'value'\n  AND attrValue IS NOT NULL\n  AND $__unixEpochFilter(recvTimeTs / 1000)\nORDER BY recvTimeTs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Umidade do solo",
+      "description": "Para o responsável pelo cultivo: a irrigação recupera a umidade ao atingir a faixa de 30–42%?",
+      "type": "timeseries",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-estufa"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-estufa"
+          },
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  recvTimeTs / 1000 AS time,\n  CAST(attrValue AS DECIMAL(8,2)) AS value,\n  SUBSTRING_INDEX(SUBSTRING_INDEX(entityId, ':', -1), '-', 1) AS metric\nFROM estufa.estufa\nWHERE entityType = 'Sensor' AND entityId LIKE '%-SoilMoisture' AND attrName = 'value'\n  AND attrValue IS NOT NULL\n  AND $__unixEpochFilter(recvTimeTs / 1000)\nORDER BY recvTimeTs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Ventilação e irrigação",
+      "description": "Para o operador da automação: quando cada atuador confirmou que estava ligado ou desligado?",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql-estufa"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql-estufa"
+          },
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  recvTimeTs / 1000 AS time,\n  CASE attrValue WHEN 'ON' THEN 1 ELSE 0 END AS value,\n  CONCAT(SUBSTRING_INDEX(SUBSTRING_INDEX(entityId, ':', -1), '-', 1), ' · ',\n    CASE SUBSTRING_INDEX(entityId, '-', -1)\n      WHEN 'Fan' THEN 'Ventilador 1'\n      WHEN 'Fan2' THEN 'Ventilador 2'\n      ELSE 'Bomba'\n    END) AS metric\nFROM estufa.estufa\nWHERE entityType = 'Actuator'\n  AND attrName = 'state'\n  AND attrValue IN ('ON', 'OFF')\n  AND $__unixEpochFilter(recvTimeTs / 1000)\nORDER BY recvTimeTs"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Desligado",
+                  "color": "gray",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Ligado",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "mergeValues": true,
+        "showValue": "auto"
+      }
+    }
+  ]
+}

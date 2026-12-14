@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste MQTT da estufa</title>
+<!-- Cliente MQTT sobre WebSocket. Abra este arquivo no Chrome com a pilha no ar (docker compose up -d). -->
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+  :root { --cobalto: #243574; --atlantico: #006EAA; --tinta: #1F2933; --cinza: #55575A; --claro: #F2F6F8; --borda: #B7C3D6; --ok: #1E7B4A; --erro: #B3261E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--tinta); background: #fff; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { color: var(--cobalto); margin: 0 0 4px; font-size: 24px; }
+  h2 { color: var(--cobalto); font-size: 17px; margin: 24px 0 8px; }
+  p.sub { color: var(--cinza); margin: 0 0 16px; }
+  .linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, select, button { font: inherit; padding: 6px 10px; border: 1px solid var(--borda); border-radius: 6px; }
+  button { background: var(--cobalto); color: #fff; border-color: var(--cobalto); cursor: pointer; }
+  button.sec { background: #fff; color: var(--cobalto); }
+  button:disabled { opacity: .5; cursor: default; }
+  #conexao { font-weight: 600; }
+  .ok { color: var(--ok); } .erro { color: var(--erro); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th { background: var(--cobalto); color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--borda); font-variant-numeric: tabular-nums; }
+  tr:nth-child(even) td { background: var(--claro); }
+  #log { height: 260px; overflow: auto; background: var(--claro); border: 1px solid var(--borda); border-radius: 6px; padding: 8px; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #log div { white-space: pre-wrap; word-break: break-all; }
+  .t-cmd { color: var(--erro); } .t-cmdexe { color: var(--ok); } .t-pub { color: var(--atlantico); font-weight: 600; }
+  #resultado { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: var(--claro); border-left: 4px solid var(--borda); }
+  #resultado.ok { border-color: var(--ok); } #resultado.erro { border-color: var(--erro); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste MQTT da estufa</h1>
+  <p class="sub">Assina os tópicos do campo pelo Mosquitto (WebSocket) e publica leituras como se fosse um sensor.</p>
+
+  <div class="linha">
+    <label>Broker <input id="url" size="28" value="ws://127.0.0.1:9001"></label>
+    <button id="conectar">Conectar</button>
+    <span id="conexao">desconectado</span>
+  </div>
+
+  <h2>Estado ao vivo</h2>
+  <table>
+    <thead><tr><th>Dispositivo</th><th>Último valor</th><th>Tópico</th><th>Recebido</th></tr></thead>
+    <tbody id="estado"><tr><td colspan="4">Sem mensagens ainda.</td></tr></tbody>
+  </table>
+
+  <h2>Publicar leitura de sensor</h2>
+  <div class="linha">
+    <select id="sensor">
+      <option value="temp01">temp01 (temperatura, Estufa 01)</option>
+      <option value="temp02">temp02 (temperatura, Estufa 02)</option>
+      <option value="solo01">solo01 (umidade do solo, Estufa 01)</option>
+      <option value="solo02">solo02 (umidade do solo, Estufa 02)</option>
+    </select>
+    <input id="valor" type="number" step="0.1" value="32" size="6">
+    <button id="publicar" disabled>Publicar</button>
+    <button id="teste" class="sec" disabled>Rodar teste de ponta a ponta</button>
+  </div>
+  <div id="resultado">O teste publica 20 °C em temp01 (o reforço desliga), espera 6 s e publica 32 °C; o controlador deve mandar ligar o reforço (reforco01) pelo MQTT.</div>
+
+  <h2>Mensagens</h2>
+  <div id="log"></div>
+</main>
+<script>
+  // Tópicos do IoT Agent JSON com apikey "estufa" (servicos/contrato.py):
+  //   leituras e estados: /json/estufa/<dispositivo>/attrs   comandos: /estufa/<dispositivo>/cmd
+  //   confirmações:       /json/estufa/<dispositivo>/cmdexe
+  const TOPICOS = ["/json/estufa/+/attrs", "/estufa/+/cmd", "/json/estufa/+/cmdexe"];
+  const $ = id => document.getElementById(id);
+  const ultimos = {};
+  let cliente = null;
+  let espera = null;  // condição aguardada pelo teste de ponta a ponta
+
+  function registrar(texto, classe) {
+    const linha = document.createElement("div");
+    linha.textContent = `${new Date().toLocaleTimeString("pt-BR")}  ${texto}`;
+    if (classe) linha.className = classe;
+    $("log").prepend(linha);
+    while ($("log").childElementCount > 300) $("log").lastChild.remove();
+  }
+
+  function desenharEstado() {
+    const linhas = Object.entries(ultimos).sort().map(([disp, m]) =>
+      `<tr><td>${disp}</td><td>${m.valor}</td><td>${m.topico}</td><td>${m.quando}</td></tr>`);
+    $("estado").innerHTML = linhas.join("") || '<tr><td colspan="4">Sem mensagens ainda.</td></tr>';
+  }
+
+  function aoReceber(topico, carga) {
+    const texto = carga.toString();
+    const partes = topico.split("/").filter(Boolean);
+    const tipo = partes[partes.length - 1];
+    const disp = partes[partes.length - 2];
+    registrar(`${topico}  ${texto}`, tipo === "cmd" ? "t-cmd" : tipo === "cmdexe" ? "t-cmdexe" : "");
+    let dados = {};
+    try { dados = JSON.parse(texto); } catch (e) { /* carga não JSON */ }
+    const valor = tipo === "attrs" ? (dados.v ?? dados.s ?? texto) : (dados.setState ?? texto);
+    ultimos[disp] = { valor: tipo === "attrs" ? valor : `${tipo}: ${valor}`, topico, quando: new Date().toLocaleTimeString("pt-BR") };
+    desenharEstado();
+    if (espera && espera(topico, dados)) espera = null;
+  }
+
+  function publicar(sensor, valor) {
+    const topico = `/json/estufa/${sensor}/attrs`;
+    const carga = JSON.stringify({ v: valor, amostra: Date.now() });
+    cliente.publish(topico, carga, { qos: 1 });
+    registrar(`publicado ${topico}  ${carga}`, "t-pub");
+  }
+
+  function resultado(texto, ok) {
+    $("resultado").textContent = texto;
+    $("resultado").className = ok ? "ok" : "erro";
+    document.body.dataset.resultado = ok ? "aprovado" : "reprovado";
+  }
+
+  function testeDePontaAPonta() {
+    // 20 °C desliga o reforço; a pausa de 6 s supera a janela em que o controlador não repete um comando (5 s).
+    resultado("Rodando: publiquei 20 °C em temp01; em 6 s publico 32 °C…", true);
+    document.body.dataset.resultado = "rodando";
+    espera = null;
+    publicar("temp01", 20);
+    setTimeout(segundaEtapa, 6000);
+  }
+
+  function segundaEtapa() {
+    resultado("Rodando: publiquei 32 °C em temp01; aguardando o comando para reforco01…", true);
+    const inicio = performance.now();
+    const limite = setTimeout(() => {
+      espera = null;
+      resultado("Reprovado: nenhum comando ON para reforco01 em 8 s. Confira se o controlador está em modo automático.", false);
+    }, 8000);
+    espera = (topico, dados) => {
+      if (topico === "/estufa/reforco01/cmd" && dados.setState === "ON") {
+        clearTimeout(limite);
+        const ms = Math.round(performance.now() - inicio);
+        resultado(`Aprovado: a leitura publicada por MQTT passou por IoT Agent, Orion e controlador, e o comando ON chegou a reforco01 em ${ms} ms.`, true);
+        return true;
+      }
+      return false;
+    };
+    publicar("temp01", 32);
+  }
+
+  function conectar() {
+    if (cliente) cliente.end(true);
+    $("conexao").textContent = "conectando…"; $("conexao").className = "";
+    cliente = mqtt.connect($("url").value, { clientId: "navegador-" + Math.random().toString(16).slice(2, 8), reconnectPeriod: 2000 });
+    cliente.on("connect", () => {
+      $("conexao").textContent = "conectado"; $("conexao").className = "ok";
+      cliente.subscribe(TOPICOS, { qos: 1 });
+      $("publicar").disabled = $("teste").disabled = false;
+      registrar(`assinados: ${TOPICOS.join(", ")}`);
+      if (new URLSearchParams(location.search).has("teste")) setTimeout(testeDePontaAPonta, 500);
+    });
+    cliente.on("message", aoReceber);
+    cliente.on("error", erro => { $("conexao").textContent = "erro: " + erro.message; $("conexao").className = "erro"; });
+    cliente.on("close", () => { $("publicar").disabled = $("teste").disabled = true; if ($("conexao").className === "ok") { $("conexao").textContent = "desconectado"; $("conexao").className = ""; } });
+  }
+
+  $("conectar").onclick = conectar;
+  $("publicar").onclick = () => publicar($("sensor").value, Number($("valor").value));
+  $("teste").onclick = testeDePontaAPonta;
+  conectar();
+</script>
+</body>
+</html>

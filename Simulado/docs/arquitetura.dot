@@ -1,0 +1,32 @@
+// Fluxo de dados da aplicação. Gere o PNG com: dot -Tpng docs/arquitetura.dot -o docs/arquitetura.png
+// Paleta do projeto: cobalto #243574, atlântico #006EAA, cinza #55575A.
+digraph arquitetura {
+  graph [rankdir=TB, bgcolor="white", nodesep=0.3, ranksep=0.45, pad=0.15, dpi=220, newrank=true];
+  node [shape=box, style="rounded,filled", fillcolor="#243574", color="#243574", fontcolor="white",
+        fontname="Helvetica-Bold", fontsize=20, margin="0.14,0.08"];
+  edge [color="#006EAA", penwidth=2.4, fontname="Helvetica", fontsize=17, fontcolor="#1F2933", arrowsize=0.9];
+
+  provisionador [label="Provisionador", style="rounded,dashed", fillcolor="white", fontcolor="#55575A", color="#55575A",
+                 fontname="Helvetica"];
+  campo [label="Campo simulado\n2 estufas"];
+  mosquitto [label="Mosquitto\nMQTT"];
+  agente [label="IoT Agent\nJSON"];
+  orion [label="Orion\nNGSI-v2"];
+  controlador [label="Controlador\nhisterese"];
+  cygnus [label="Cygnus"];
+  mysql [label="MySQL"];
+  grafana [label="Grafana"];
+
+  { rank=same; campo; mosquitto; agente; orion; controlador; }
+  { rank=same; cygnus; mysql; grafana; }
+
+  campo -> mosquitto [dir=both];
+  mosquitto -> agente [dir=both];
+  agente -> orion [dir=both];
+  orion -> controlador [dir=both, label=" notificação \n comando "];
+  orion -> cygnus [label="  subscrições"];
+  cygnus -> mysql;
+  mysql -> grafana;
+  provisionador -> agente [style=dashed, color="#55575A", label="cadastro  "];
+  provisionador -> orion [style=dashed, color="#55575A"];
+}

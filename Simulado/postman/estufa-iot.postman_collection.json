@@ -1,0 +1,2635 @@
+{
+  "info": {
+    "name": "Estufa IoT",
+    "description": "Cenários de teste da estufa IoT: ambiente, contexto provisionado, controle automático, comando manual, erros, exemplos do modelo e histórico. Suba a pilha com `docker compose up -d` e rode as pastas em ordem. As variáveis da coleção apontam para as portas padrão do `.env.example`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "orion",
+      "value": "http://127.0.0.1:1026"
+    },
+    {
+      "key": "iota",
+      "value": "http://127.0.0.1:4041"
+    },
+    {
+      "key": "controlador",
+      "value": "http://127.0.0.1:5001"
+    },
+    {
+      "key": "grafana",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "service",
+      "value": "estufa"
+    },
+    {
+      "key": "servicepath",
+      "value": "/estufa"
+    },
+    {
+      "key": "caminhoTeste",
+      "value": "/postman"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - Ambiente",
+      "description": "Confere se os serviços respondem nas portas publicadas.",
+      "item": [
+        {
+          "name": "Orion responde",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{orion}}/version"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Versão do Orion\", () => pm.expect(pm.response.json().orion.version).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IoT Agent responde",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{iota}}/iot/about"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Versão do IoT Agent\", () => pm.expect(pm.response.json().version).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Controlador responde",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{controlador}}/status"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Modo informado\", () => pm.expect([\"automático\", \"observação\"]).to.include(pm.response.json().modo));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grafana responde",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafana}}/api/health"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Banco do Grafana ok\", () => pm.expect(pm.response.json().database).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 - Contexto provisionado",
+      "description": "Entidades, dispositivos e subscrições criados pelo provisionador.",
+      "item": [
+        {
+          "name": "Tipos e contagens",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/types"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const n = Object.fromEntries(pm.response.json().map(t => [t.type, t.count]));",
+                  "pm.test(\"2 Estufa, 4 Sensor e 6 Actuator\", () => pm.expect(n).to.include({Estufa: 2, Sensor: 4, Actuator: 6}));",
+                  "pm.test(\"Sem tipos antigos\", () => pm.expect(n).to.not.have.any.keys(\"Greenhouse\", \"DigitalTwin\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Estufas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities?type=Estufa&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Estufa 01 e Estufa 02\", () => pm.expect(pm.response.json().map(e => e.name).sort()).to.eql([\"Estufa 01\", \"Estufa 02\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dispositivos da Estufa 01 por refEstufa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities?q=refEstufa==urn:ngsi-ld:Estufa:Estufa01&attrs=id&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"2 sensores e 3 atuadores\", () => pm.expect(pm.response.json()).to.have.lengthOf(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sensores com unidade e leitura",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities?type=Sensor&attrs=measures,unit,value,sample&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const sensores = pm.response.json();",
+                  "pm.test(\"Unidades CEL e P1\", () => sensores.forEach(s => pm.expect(s.unit).to.eql(s.measures === \"temperature\" ? \"CEL\" : \"P1\")));",
+                  "pm.test(\"Leitura numérica\", () => sensores.forEach(s => pm.expect(s.value).to.be.a(\"number\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atuadores com estado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities?type=Actuator&attrs=kind,state&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"6 atuadores em ON ou OFF\", () => { const a = pm.response.json(); pm.expect(a).to.have.lengthOf(6); a.forEach(x => pm.expect([\"ON\", \"OFF\"]).to.include(x.state)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Subscrições",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/subscriptions"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const subs = pm.response.json();",
+                  "pm.test(\"Histórico e controle\", () => pm.expect(subs.map(s => s.description)).to.include.members([\"Historico estufa - Sensor\", \"Historico estufa - Actuator\", \"Controle estufa - Sensor\"]));",
+                  "pm.test(\"Todas ativas\", () => subs.forEach(s => pm.expect(s.status).to.eql(\"active\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grupo de serviço no IoT Agent",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{iota}}/iot/services"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"apikey estufa em /iot/json\", () => pm.expect(pm.response.json().services.some(s => s.apikey === \"estufa\" && s.resource === \"/iot/json\")).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dispositivos no IoT Agent",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{iota}}/iot/devices"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"10 dispositivos\", () => pm.expect(pm.response.json().count).to.eql(10));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 - Controle automático",
+      "description": "Força leituras no Orion e confere a reação do controlador. A simulação continua rodando: a leitura real seguinte (a cada 2 s) volta a valer, por isso a coleção confere a decisão no /status do controlador e o acionamento no histórico do Cygnus, e não o estado atual do atuador. Requer CONTROLE_AUTOMATICO=true.",
+      "item": [
+        {
+          "name": "Força 20 no sensor Estufa01-Temperature",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-Temperature/attrs?type=Sensor",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 20\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"inicioVentilacao\", Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Força 32 no sensor Estufa01-Temperature",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-Temperature/attrs?type=Sensor",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 32\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Controlador decidiu ligar o reforço com 32 °C",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{controlador}}/status"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const inicio = Number(pm.collectionVariables.get(\"inicioVentilacao\"));",
+                  "const decisoes = pm.response.json().decisoes.filter(d => Date.parse(d.instante) >= inicio);",
+                  "const alvo = decisoes.find(d => d.dispositivo === \"reforco01\" && d.estado === \"ON\" && d.medida === 32);",
+                  "pm.test(\"O controlador decidiu ON em reforco01\", () => pm.expect(alvo, JSON.stringify(decisoes)).to.exist);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reforço ligou no histórico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM estufa WHERE entityId = 'urn:ngsi-ld:Actuator:Estufa01-Fan2' AND attrName = 'state' AND attrValue = 'ON' AND CAST(recvTimeTs AS UNSIGNED) >= {{inicio}}\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"inicio\", pm.collectionVariables.get(\"inicioVentilacao\"));",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"O Cygnus registrou state = ON\", () => pm.expect(valor).to.be.at.least(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Força 45 no sensor Estufa01-SoilMoisture",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-SoilMoisture/attrs?type=Sensor",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 45\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"inicioIrrigacao\", Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Força 20 no sensor Estufa01-SoilMoisture",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-SoilMoisture/attrs?type=Sensor",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 20\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Controlador decidiu ligar a bomba com umidade baixa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{controlador}}/status"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const inicio = Number(pm.collectionVariables.get(\"inicioIrrigacao\"));",
+                  "const decisoes = pm.response.json().decisoes.filter(d => Date.parse(d.instante) >= inicio);",
+                  "const alvo = decisoes.find(d => d.dispositivo === \"bomba01\" && d.estado === \"ON\" && d.medida <= 30);",
+                  "pm.test(\"O controlador decidiu ON em bomba01\", () => pm.expect(alvo, JSON.stringify(decisoes)).to.exist);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bomba ligou no histórico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM estufa WHERE entityId = 'urn:ngsi-ld:Actuator:Estufa01-Irrigation' AND attrName = 'state' AND attrValue = 'ON' AND CAST(recvTimeTs AS UNSIGNED) >= {{inicio}}\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"inicio\", pm.collectionVariables.get(\"inicioIrrigacao\"));",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"O Cygnus registrou state = ON\", () => pm.expect(valor).to.be.at.least(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 - Comando manual",
+      "description": "Envia setState pelo Orion, como faria um operador. O controlador pode reverter o comando na leitura seguinte, então a confirmação é conferida no histórico.",
+      "item": [
+        {
+          "name": "Comando ON em Estufa02-Fan2",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Fan2/attrs?type=Actuator",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"ON\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"inicioManual\", Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comando confirmado no Orion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Fan2?type=Actuator&attrs=setState_status&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"setState_status OK\", () => pm.expect(pm.response.json().setState_status).to.eql(\"OK\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resposta OK ON no histórico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM estufa WHERE entityId = 'urn:ngsi-ld:Actuator:Estufa02-Fan2' AND attrName = 'setState_info' AND attrValue = 'OK ON' AND CAST(recvTimeTs AS UNSIGNED) >= {{inicio}}\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"inicio\", pm.collectionVariables.get(\"inicioManual\"));",
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"O Cygnus registrou setState_info = OK ON\", () => pm.expect(valor).to.be.at.least(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 - Erros e robustez",
+      "description": "Entradas inválidas e consultas sem resultado.",
+      "item": [
+        {
+          "name": "Comando OFF em Estufa01-Fan2",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan2/attrs?type=Actuator",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"OFF\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comando com valor inválido (ABRIR)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan2/attrs?type=Actuator",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"ABRIR\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comando inválido fica pendente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan2?type=Actuator&attrs=setState_status&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"O dispositivo rejeitou: PENDING\", () => pm.expect(pm.response.json().setState_status).to.eql(\"PENDING\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restaura com comando válido",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan2/attrs?type=Actuator",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"OFF\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Força 'quente' no sensor Estufa02-Temperature",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa02-Temperature/attrs?type=Sensor",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": {\n    \"type\": \"Text\",\n    \"value\": \"quente\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"inicioTexto\", Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leitura não numérica é ignorada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{controlador}}/status"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 800);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const inicio = Number(pm.collectionVariables.get(\"inicioTexto\"));",
+                  "pm.test(\"Nenhuma decisão com o texto\", () => pm.expect(pm.response.json().decisoes.filter(d => Date.parse(d.instante) >= inicio && d.medida === \"quente\")).to.be.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sensor inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa03-Temperature?type=Sensor"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Estufa inexistente não tem dispositivos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{servicepath}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities?q=refEstufa==urn:ngsi-ld:Estufa:Estufa09&attrs=refEstufa&options=keyValues",
+            "description": "Sem attrs, o Orion também repassa a consulta ao IoT Agent, registrado como provedor do comando setState, e os atuadores voltam pelo registro mesmo sem atender ao filtro q. Pedir só atributos guardados no Orion, como refEstufa, evita esse encaminhamento."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Lista vazia\", () => pm.expect(pm.response.json()).to.be.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 - Exemplos do modelo",
+      "description": "Cria, relê e remove os exemplos de modelo/exemplos num caminho isolado ({{caminhoTeste}}), sem tocar no contexto da simulação. Gerada a partir dos JSONs por postman/gerar-colecao.py.",
+      "item": [
+        {
+          "name": "Cria estufa-01/01-estufa.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Estufa:Estufa01\",\n  \"type\": \"Estufa\",\n  \"name\": {\n    \"type\": \"Text\",\n    \"value\": \"Estufa 01\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-01/01-estufa.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Estufa:Estufa01?type=Estufa&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"name\": \"Estufa 01\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-01/02-sensor-temperatura.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Sensor:Estufa01-Temperature\",\n  \"type\": \"Sensor\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa01\"\n  },\n  \"measures\": {\n    \"type\": \"Text\",\n    \"value\": \"temperature\"\n  },\n  \"unit\": {\n    \"type\": \"Text\",\n    \"value\": \"CEL\"\n  },\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 27.3\n  },\n  \"sample\": {\n    \"type\": \"Number\",\n    \"value\": 1795356000000\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-01/02-sensor-temperatura.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-Temperature?type=Sensor&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa01\", \"measures\": \"temperature\", \"unit\": \"CEL\", \"value\": 27.3, \"sample\": 1795356000000, \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-01/03-sensor-umidade.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Sensor:Estufa01-SoilMoisture\",\n  \"type\": \"Sensor\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa01\"\n  },\n  \"measures\": {\n    \"type\": \"Text\",\n    \"value\": \"soilMoisture\"\n  },\n  \"unit\": {\n    \"type\": \"Text\",\n    \"value\": \"P1\"\n  },\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 42.0\n  },\n  \"sample\": {\n    \"type\": \"Number\",\n    \"value\": 1795356000000\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-01/03-sensor-umidade.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-SoilMoisture?type=Sensor&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa01\", \"measures\": \"soilMoisture\", \"unit\": \"P1\", \"value\": 42.0, \"sample\": 1795356000000, \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-01/04-atuador-ventilador-1.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Actuator:Estufa01-Fan\",\n  \"type\": \"Actuator\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa01\"\n  },\n  \"kind\": {\n    \"type\": \"Text\",\n    \"value\": \"fan\"\n  },\n  \"state\": {\n    \"type\": \"Text\",\n    \"value\": \"OFF\"\n  },\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  },\n  \"setState_status\": {\n    \"type\": \"commandStatus\",\n    \"value\": \"OK\"\n  },\n  \"setState_info\": {\n    \"type\": \"commandResult\",\n    \"value\": \"OK OFF\"\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-01/04-atuador-ventilador-1.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan?type=Actuator&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa01\", \"kind\": \"fan\", \"state\": \"OFF\", \"setState_status\": \"OK\", \"setState_info\": \"OK OFF\", \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-01/05-atuador-ventilador-2.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Actuator:Estufa01-Fan2\",\n  \"type\": \"Actuator\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa01\"\n  },\n  \"kind\": {\n    \"type\": \"Text\",\n    \"value\": \"fan\"\n  },\n  \"state\": {\n    \"type\": \"Text\",\n    \"value\": \"OFF\"\n  },\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  },\n  \"setState_status\": {\n    \"type\": \"commandStatus\",\n    \"value\": \"OK\"\n  },\n  \"setState_info\": {\n    \"type\": \"commandResult\",\n    \"value\": \"OK OFF\"\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-01/05-atuador-ventilador-2.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan2?type=Actuator&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa01\", \"kind\": \"fan\", \"state\": \"OFF\", \"setState_status\": \"OK\", \"setState_info\": \"OK OFF\", \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-01/06-atuador-bomba.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Actuator:Estufa01-Irrigation\",\n  \"type\": \"Actuator\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa01\"\n  },\n  \"kind\": {\n    \"type\": \"Text\",\n    \"value\": \"irrigation\"\n  },\n  \"state\": {\n    \"type\": \"Text\",\n    \"value\": \"OFF\"\n  },\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  },\n  \"setState_status\": {\n    \"type\": \"commandStatus\",\n    \"value\": \"OK\"\n  },\n  \"setState_info\": {\n    \"type\": \"commandResult\",\n    \"value\": \"OK OFF\"\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-01/06-atuador-bomba.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Irrigation?type=Actuator&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa01\", \"kind\": \"irrigation\", \"state\": \"OFF\", \"setState_status\": \"OK\", \"setState_info\": \"OK OFF\", \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-02/01-estufa.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Estufa:Estufa02\",\n  \"type\": \"Estufa\",\n  \"name\": {\n    \"type\": \"Text\",\n    \"value\": \"Estufa 02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-02/01-estufa.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Estufa:Estufa02?type=Estufa&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"name\": \"Estufa 02\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-02/02-sensor-temperatura.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Sensor:Estufa02-Temperature\",\n  \"type\": \"Sensor\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa02\"\n  },\n  \"measures\": {\n    \"type\": \"Text\",\n    \"value\": \"temperature\"\n  },\n  \"unit\": {\n    \"type\": \"Text\",\n    \"value\": \"CEL\"\n  },\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 29.1\n  },\n  \"sample\": {\n    \"type\": \"Number\",\n    \"value\": 1795356000000\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-02/02-sensor-temperatura.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa02-Temperature?type=Sensor&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa02\", \"measures\": \"temperature\", \"unit\": \"CEL\", \"value\": 29.1, \"sample\": 1795356000000, \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-02/03-sensor-umidade.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Sensor:Estufa02-SoilMoisture\",\n  \"type\": \"Sensor\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa02\"\n  },\n  \"measures\": {\n    \"type\": \"Text\",\n    \"value\": \"soilMoisture\"\n  },\n  \"unit\": {\n    \"type\": \"Text\",\n    \"value\": \"P1\"\n  },\n  \"value\": {\n    \"type\": \"Number\",\n    \"value\": 26.0\n  },\n  \"sample\": {\n    \"type\": \"Number\",\n    \"value\": 1795356000000\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-02/03-sensor-umidade.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa02-SoilMoisture?type=Sensor&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa02\", \"measures\": \"soilMoisture\", \"unit\": \"P1\", \"value\": 26.0, \"sample\": 1795356000000, \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-02/04-atuador-ventilador-1.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Actuator:Estufa02-Fan\",\n  \"type\": \"Actuator\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa02\"\n  },\n  \"kind\": {\n    \"type\": \"Text\",\n    \"value\": \"fan\"\n  },\n  \"state\": {\n    \"type\": \"Text\",\n    \"value\": \"ON\"\n  },\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  },\n  \"setState_status\": {\n    \"type\": \"commandStatus\",\n    \"value\": \"OK\"\n  },\n  \"setState_info\": {\n    \"type\": \"commandResult\",\n    \"value\": \"OK ON\"\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-02/04-atuador-ventilador-1.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Fan?type=Actuator&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa02\", \"kind\": \"fan\", \"state\": \"ON\", \"setState_status\": \"OK\", \"setState_info\": \"OK ON\", \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-02/05-atuador-ventilador-2.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Actuator:Estufa02-Fan2\",\n  \"type\": \"Actuator\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa02\"\n  },\n  \"kind\": {\n    \"type\": \"Text\",\n    \"value\": \"fan\"\n  },\n  \"state\": {\n    \"type\": \"Text\",\n    \"value\": \"ON\"\n  },\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  },\n  \"setState_status\": {\n    \"type\": \"commandStatus\",\n    \"value\": \"OK\"\n  },\n  \"setState_info\": {\n    \"type\": \"commandResult\",\n    \"value\": \"OK ON\"\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-02/05-atuador-ventilador-2.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Fan2?type=Actuator&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa02\", \"kind\": \"fan\", \"state\": \"ON\", \"setState_status\": \"OK\", \"setState_info\": \"OK ON\", \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cria estufa-02/06-atuador-bomba.json",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{orion}}/v2/entities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"urn:ngsi-ld:Actuator:Estufa02-Irrigation\",\n  \"type\": \"Actuator\",\n  \"refEstufa\": {\n    \"type\": \"Relationship\",\n    \"value\": \"urn:ngsi-ld:Estufa:Estufa02\"\n  },\n  \"kind\": {\n    \"type\": \"Text\",\n    \"value\": \"irrigation\"\n  },\n  \"state\": {\n    \"type\": \"Text\",\n    \"value\": \"ON\"\n  },\n  \"setState\": {\n    \"type\": \"command\",\n    \"value\": \"\"\n  },\n  \"setState_status\": {\n    \"type\": \"commandStatus\",\n    \"value\": \"OK\"\n  },\n  \"setState_info\": {\n    \"type\": \"commandResult\",\n    \"value\": \"OK ON\"\n  },\n  \"TimeInstant\": {\n    \"type\": \"DateTime\",\n    \"value\": \"2026-11-22T14:00:00.000Z\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Relê estufa-02/06-atuador-bomba.json",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Irrigation?type=Actuator&options=keyValues"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const esperado = {\"refEstufa\": \"urn:ngsi-ld:Estufa:Estufa02\", \"kind\": \"irrigation\", \"state\": \"ON\", \"setState_status\": \"OK\", \"setState_info\": \"OK ON\", \"TimeInstant\": \"2026-11-22T14:00:00.000Z\"};",
+                  "const lido = pm.response.json();",
+                  "pm.test(\"Atributos iguais ao exemplo\", () => Object.entries(esperado).forEach(([k, v]) => { if (typeof v === \"string\" && /^\\d{4}-\\d\\d-\\d\\dT/.test(v)) pm.expect(Date.parse(lido[k])).to.eql(Date.parse(v)); else pm.expect(lido[k], k).to.eql(v); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-02/06-atuador-bomba.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Irrigation?type=Actuator"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-02/05-atuador-ventilador-2.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Fan2?type=Actuator"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-02/04-atuador-ventilador-1.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa02-Fan?type=Actuator"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-02/03-sensor-umidade.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa02-SoilMoisture?type=Sensor"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-02/02-sensor-temperatura.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa02-Temperature?type=Sensor"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-02/01-estufa.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Estufa:Estufa02?type=Estufa"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-01/06-atuador-bomba.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Irrigation?type=Actuator"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-01/05-atuador-ventilador-2.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan2?type=Actuator"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-01/04-atuador-ventilador-1.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Actuator:Estufa01-Fan?type=Actuator"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-01/03-sensor-umidade.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-SoilMoisture?type=Sensor"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-01/02-sensor-temperatura.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Sensor:Estufa01-Temperature?type=Sensor"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove estufa-01/01-estufa.json",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities/urn:ngsi-ld:Estufa:Estufa01?type=Estufa"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "O caminho de teste ficou vazio",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "fiware-service",
+                "value": "{{service}}"
+              },
+              {
+                "key": "fiware-servicepath",
+                "value": "{{caminhoTeste}}"
+              }
+            ],
+            "url": "{{orion}}/v2/entities"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Nenhuma entidade sobrou\", () => pm.expect(pm.response.json()).to.be.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 - Histórico (views do MER Cygnus)",
+      "description": "Consulta o MySQL pela API do Grafana. Requer as views de modelo/mer-cygnus.sql aplicadas (comando em modelo/README.md).",
+      "item": [
+        {
+          "name": "dim_sensor tem 4 sensores",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM dim_sensor\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"4 sensores\", () => pm.expect(valor).to.eql(4));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Amostras nos últimos 5 minutos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM fato_amostra_estufa WHERE instante_utc > UTC_TIMESTAMP() - INTERVAL 5 MINUTE\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"Há amostras recentes\", () => pm.expect(valor).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chaves replicadas sem nulos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM fato_estado_atuador WHERE estufa_id IS NULL OR fazenda_id IS NULL OR cultivo_id IS NULL OR tipo_atuador_id IS NULL\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"Nenhuma chave nula\", () => pm.expect(valor).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fato e dimensão concordam",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafana}}/api/ds/query",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"datasource\": {\n        \"uid\": \"mysql-estufa\"\n      },\n      \"rawSql\": \"SELECT COUNT(*) FROM fato_estado_atuador f JOIN dim_atuador a USING (dispositivo_id) WHERE a.estufa_id <> f.estufa_id OR a.tipo_atuador_id <> f.tipo_atuador_id\",\n      \"format\": \"table\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const valor = pm.response.json().results.A.frames[0].data.values[0][0];",
+                  "pm.test(\"Nenhuma divergência\", () => pm.expect(valor).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

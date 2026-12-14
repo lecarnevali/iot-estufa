@@ -1,0 +1,89 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="mer-orion" name="MER Orion — contexto das estufas">
+    <mxGraphModel page="1" pageWidth="1050" pageHeight="620">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="MER Orion — contexto das estufas" style="text;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#243574;" vertex="1" parent="1">
+          <mxGeometry x="36" y="20" width="620" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="Estufa" value="Estufa" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="214" y="80" width="266" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="Estufa-id" value="PK id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Estufa">
+          <mxGeometry x="0" y="34" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Estufa-name" value="name  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Estufa">
+          <mxGeometry x="0" y="56" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Estufa-nota" value="2 estufas de morango. Tipo NGSI-v2: Estufa." style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="Estufa">
+          <mxGeometry x="0" y="78" width="266" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor" value="Sensor" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="36" y="250" width="266" height="214" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-id" value="PK id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="34" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-refEstufa" value="FK refEstufa  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="56" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-measures" value="measures  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="78" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-unit" value="unit  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="100" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-value" value="value  ·  float" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="122" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-sample" value="sample  ·  bigint" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="144" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-TimeInstant" value="TimeInstant  ·  timestamp" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="166" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Sensor-nota" value="Por estufa: ar e solo" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="Sensor">
+          <mxGeometry x="0" y="188" width="266" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator" value="Actuator" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="392" y="250" width="266" height="236" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-id" value="PK id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="34" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-refEstufa" value="FK refEstufa  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="56" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-kind" value="kind  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="78" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-state" value="state  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="100" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-setState" value="setState  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="122" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-setState_status" value="setState_status  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="144" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-setState_info" value="setState_info  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="166" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-TimeInstant" value="TimeInstant  ·  timestamp" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="188" width="266" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="Actuator-nota" value="Por estufa: 2 ventiladores e 1 bomba" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="Actuator">
+          <mxGeometry x="0" y="210" width="266" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-Estufa-Sensor" value="" edge="1" parent="1" source="Estufa" target="Sensor" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;exitX=0.25;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-Estufa-Actuator" value="" edge="1" parent="1" source="Estufa" target="Actuator" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;exitX=0.75;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

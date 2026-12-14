@@ -1,0 +1,8 @@
+{
+  "id": "urn:ngsi-ld:Estufa:Estufa01",
+  "type": "Estufa",
+  "name": {
+    "type": "Text",
+    "value": "Estufa 01"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "urn:ngsi-ld:Actuator:Estufa02-Irrigation",
+  "type": "Actuator",
+  "refEstufa": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:Estufa:Estufa02"
+  },
+  "kind": {
+    "type": "Text",
+    "value": "irrigation"
+  },
+  "state": {
+    "type": "Text",
+    "value": "ON"
+  },
+  "setState": {
+    "type": "command",
+    "value": ""
+  },
+  "setState_status": {
+    "type": "commandStatus",
+    "value": "OK"
+  },
+  "setState_info": {
+    "type": "commandResult",
+    "value": "OK ON"
+  },
+  "TimeInstant": {
+    "type": "DateTime",
+    "value": "2026-11-22T14:00:00.000Z"
+  }
+}

@@ -1,0 +1,38 @@
+// Modelo lógico do contexto atual nas duas estufas didáticas. Cada tabela representa um tipo NGSI-v2.
+// Cada coluna, salvo id, representa o valor de um atributo. Os tipos NGSI estão no dicionário.
+// As referências desenham vínculos de domínio mantidos pelo provisionamento.
+Project MER_Orion {
+  Note: 'Contexto Orion NGSI-v2. Tenant estufa, service path /estufa. O DBML descreve o domínio da aplicação; a persistência de notificações no Cygnus tem estrutura própria.'
+}
+
+Table Estufa {
+  Note: '2 estufas de morango. Tipo NGSI-v2: Estufa.'
+  id varchar [pk, note: 'URN da estufa']
+  name varchar [not null, note: 'Nome de exibição']
+}
+
+Table Sensor {
+  Note: 'Por estufa: ar e solo'
+  id varchar [pk]
+  refEstufa varchar [not null]
+  measures varchar [not null, note: 'temperature ou soilMoisture']
+  unit varchar [not null, note: 'CEL para °C, P1 para %']
+  value float [note: 'Última leitura produzida pelo sensor simulado']
+  sample bigint [note: 'Instante da amostra em ms Unix, comum aos dois sensores']
+  TimeInstant timestamp [note: 'Instante UTC atribuído pelo IoT Agent']
+}
+
+Table Actuator {
+  Note: 'Por estufa: 2 ventiladores e 1 bomba'
+  id varchar [pk]
+  refEstufa varchar [not null]
+  kind varchar [not null, note: 'fan ou irrigation']
+  state varchar [note: 'Retorno do dispositivo simulado, ON ou OFF']
+  setState varchar [note: 'Comando ON ou OFF delegado ao IoT Agent']
+  setState_status varchar [note: 'Situação do comando publicada pelo IoT Agent']
+  setState_info varchar [note: 'Informação de resultado recebida pelo IoT Agent']
+  TimeInstant timestamp [note: 'Instante UTC atribuído pelo IoT Agent']
+}
+
+Ref: Estufa.id < Sensor.refEstufa
+Ref: Estufa.id < Actuator.refEstufa

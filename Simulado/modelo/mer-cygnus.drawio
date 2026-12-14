@@ -1,0 +1,212 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="mer-cygnus" name="MER Cygnus">
+    <mxGraphModel page="1" pageWidth="1604" pageHeight="770">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="MER Cygnus" style="text;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#243574;" vertex="1" parent="1">
+          <mxGeometry x="36" y="20" width="620" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_fazenda" value="dim_fazenda" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="428" y="90" width="360" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_fazenda-fazenda_id" value="PK fazenda_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_fazenda">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_fazenda-nome" value="nome  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_fazenda">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_fazenda-nota" value="Uma linha por fazenda" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="dim_fazenda">
+          <mxGeometry x="0" y="78" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_cultivo" value="dim_cultivo" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="36" y="90" width="360" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_cultivo-cultivo_id" value="PK cultivo_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_cultivo">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_cultivo-nome" value="nome  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_cultivo">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_cultivo-nota" value="Uma linha por cultura" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="dim_cultivo">
+          <mxGeometry x="0" y="78" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_tipo_atuador" value="dim_tipo_atuador" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="1212" y="250" width="360" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_tipo_atuador-tipo_atuador_id" value="PK tipo_atuador_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_tipo_atuador">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_tipo_atuador-nome" value="nome  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_tipo_atuador">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_tipo_atuador-nota" value="Uma linha por categoria de atuador" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="dim_tipo_atuador">
+          <mxGeometry x="0" y="78" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa" value="dim_estufa" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="428" y="250" width="360" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa-estufa_id" value="PK estufa_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_estufa">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa-nome" value="nome  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_estufa">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa-fazenda_id" value="FK fazenda_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_estufa">
+          <mxGeometry x="0" y="78" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa-cultivo_id" value="FK cultivo_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_estufa">
+          <mxGeometry x="0" y="100" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa-perfil_simulado" value="perfil_simulado  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_estufa">
+          <mxGeometry x="0" y="122" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_estufa-nota" value="Filtro e nome de exibição" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="dim_estufa">
+          <mxGeometry x="0" y="144" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_atuador" value="dim_atuador" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="820" y="250" width="360" height="148" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_atuador-dispositivo_id" value="PK dispositivo_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_atuador">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_atuador-estufa_id" value="FK estufa_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_atuador">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_atuador-nome" value="nome  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_atuador">
+          <mxGeometry x="0" y="78" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_atuador-tipo_atuador_id" value="FK tipo_atuador_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_atuador">
+          <mxGeometry x="0" y="100" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_atuador-nota" value="Dois ventiladores e uma bomba por estufa" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="dim_atuador">
+          <mxGeometry x="0" y="122" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor" value="dim_sensor" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="428" y="480" width="360" height="192" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-sensor_id" value="PK sensor_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-estufa_id" value="FK estufa_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-nome" value="nome  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="78" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-grandeza" value="grandeza  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="100" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-unidade" value="unidade  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="122" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-coluna_fato" value="coluna_fato  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="144" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="dim_sensor-nota" value="Dois sensores por estufa: ar e solo" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="dim_sensor">
+          <mxGeometry x="0" y="166" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa" value="fato_amostra_estufa" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="36" y="250" width="360" height="214" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-estufa_id" value="PK FK estufa_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-fazenda_id" value="FK fazenda_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-cultivo_id" value="FK cultivo_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="78" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-amostra_ms" value="PK amostra_ms  ·  bigint" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="100" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-instante_utc" value="instante_utc  ·  datetime(3)" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="122" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-temperatura_c" value="temperatura_c  ·  decimal(8,2)" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="144" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-umidade_solo_pct" value="umidade_solo_pct  ·  decimal(8,2)" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="166" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_amostra_estufa-nota" value="Uma linha por estufa e amostra" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="fato_amostra_estufa">
+          <mxGeometry x="0" y="188" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador" value="fato_estado_atuador" style="swimlane;startSize=34;rounded=0;fillColor=#243574;swimlaneFillColor=#ffffff;strokeColor=#B7C3D6;fontColor=#ffffff;fontStyle=1;fontSize=15;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="820" y="480" width="360" height="258" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-dispositivo_id" value="PK FK dispositivo_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="34" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-estufa_id" value="FK estufa_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="56" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-fazenda_id" value="FK fazenda_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="78" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-cultivo_id" value="FK cultivo_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="100" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-tipo_atuador_id" value="FK tipo_atuador_id  ·  varchar" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="122" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-recebido_ms" value="PK recebido_ms  ·  bigint" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="144" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-instante_utc" value="instante_utc  ·  datetime(3)" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="166" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-ligado" value="ligado  ·  integer" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="188" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-ligado_anterior" value="ligado_anterior  ·  integer" style="text;align=left;spacingLeft=10;verticalAlign=middle;fontSize=12;fontColor=#1F2933;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="210" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="fato_estado_atuador-nota" value="Primeiro estado e mudanças por dispositivo" style="align=left;spacingLeft=10;verticalAlign=middle;fontSize=11;fillColor=#F2F6F8;strokeColor=none;fontColor=#55575A;" vertex="1" parent="fato_estado_atuador">
+          <mxGeometry x="0" y="232" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_fazenda-dim_estufa" value="" edge="1" parent="1" source="dim_fazenda" target="dim_estufa" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_cultivo-dim_estufa" value="" edge="1" parent="1" source="dim_cultivo" target="dim_estufa" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_tipo_atuador-dim_atuador" value="" edge="1" parent="1" source="dim_tipo_atuador" target="dim_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_estufa-dim_atuador" value="" edge="1" parent="1" source="dim_estufa" target="dim_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_estufa-dim_sensor" value="" edge="1" parent="1" source="dim_estufa" target="dim_sensor" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_estufa-fato_amostra_estufa" value="" edge="1" parent="1" source="dim_estufa" target="fato_amostra_estufa" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_atuador-fato_estado_atuador" value="" edge="1" parent="1" source="dim_atuador" target="fato_estado_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_fazenda-fato_amostra_estufa" value="" edge="1" parent="1" source="dim_fazenda" target="fato_amostra_estufa" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_cultivo-fato_amostra_estufa" value="" edge="1" parent="1" source="dim_cultivo" target="fato_amostra_estufa" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_estufa-fato_estado_atuador" value="" edge="1" parent="1" source="dim_estufa" target="fato_estado_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_fazenda-fato_estado_atuador" value="" edge="1" parent="1" source="dim_fazenda" target="fato_estado_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_cultivo-fato_estado_atuador" value="" edge="1" parent="1" source="dim_cultivo" target="fato_estado_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ref-dim_tipo_atuador-fato_estado_atuador" value="" edge="1" parent="1" source="dim_tipo_atuador" target="fato_estado_atuador" style="edgeStyle=orthogonalEdgeStyle;startArrow=ERmandOne;endArrow=ERzeroToMany;startFill=0;endFill=0;strokeColor=#006EAA;strokeWidth=2;labelBackgroundColor=#ffffff;fontSize=12;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

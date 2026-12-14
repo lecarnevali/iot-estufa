@@ -1,0 +1,28 @@
+{
+  "id": "urn:ngsi-ld:Sensor:Estufa02-Temperature",
+  "type": "Sensor",
+  "refEstufa": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:Estufa:Estufa02"
+  },
+  "measures": {
+    "type": "Text",
+    "value": "temperature"
+  },
+  "unit": {
+    "type": "Text",
+    "value": "CEL"
+  },
+  "value": {
+    "type": "Number",
+    "value": 29.1
+  },
+  "sample": {
+    "type": "Number",
+    "value": 1795356000000
+  },
+  "TimeInstant": {
+    "type": "DateTime",
+    "value": "2026-11-22T14:00:00.000Z"
+  }
+}

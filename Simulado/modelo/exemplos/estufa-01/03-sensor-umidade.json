@@ -1,0 +1,28 @@
+{
+  "id": "urn:ngsi-ld:Sensor:Estufa01-SoilMoisture",
+  "type": "Sensor",
+  "refEstufa": {
+    "type": "Relationship",
+    "value": "urn:ngsi-ld:Estufa:Estufa01"
+  },
+  "measures": {
+    "type": "Text",
+    "value": "soilMoisture"
+  },
+  "unit": {
+    "type": "Text",
+    "value": "P1"
+  },
+  "value": {
+    "type": "Number",
+    "value": 42.0
+  },
+  "sample": {
+    "type": "Number",
+    "value": 1795356000000
+  },
+  "TimeInstant": {
+    "type": "DateTime",
+    "value": "2026-11-22T14:00:00.000Z"
+  }
+}
