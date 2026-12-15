@@ -32,3 +32,11 @@ O vídeo e a captura do Grafana da primeira sessão ficavam com texto de 5 a 7 p
 - O vídeo exigiu baixar o ffmpeg do Playwright (só para gravar); o MP4 final foi codificado com o `imageio-ffmpeg`.
 - Nenhum arquivo versionado do repositório foi alterado.
 - O Grafana tem só cerca de 30 min de histórico na captura principal; o único trecho dinâmico é a subida inicial (12:04 a 12:07).
+
+## Terceira sessão: vídeo da navegação no Grafana (15/12/2026, 13:52)
+
+`video/grafana-navegacao.mp4` (36 s, 1280×720, sem áudio) e o pôster `img/grafana-navegacao-poster.jpg`. Usado no slide 9, no lugar do recorte estático `recorte-grafana-graficos.png`.
+
+- Como foi feito: roteiro automático em Playwright (`src/captura/grafana_nav.py`), gravado a 854×480 e ampliado 1,5× (`src/captura/grafana_enc.py`). Dashboard do repositório, sem alteração, em modo quiosque, na janela fixa 12:04–12:41 (`from=1797347040000&to=1797349260000`). A pilha foi parada e religada antes da gravação; o histórico ficou no volume do MySQL.
+- O que aparece, na ordem: cartões do topo e os dois gráficos; cursor no aquecimento (gêmeo 26,8 °C às 12:06:58), no pico da previsão (gêmeo 31,7 °C às 12:37:50) e na medida (dentro 29,7 °C às 12:37:55); zoom arrastando de 12:30 a 12:40:27; resíduo em tela cheia, com o cursor no mínimo (−2,13 °C às 12:38:00); painel do Peltier (aplicado 80 %, pedido 0) e das ventoinhas (0 às 12:35:54); umidades do ar e do solo; volta ao topo, ainda no zoom.
+- Atenção: os cartões "agora" e a tabela de alerta do topo não seguem a janela de tempo; mostram o instante da gravação (13:52, pilha recém-religada, 26 a 27 °C, alerta ok). Os gráficos mostram a execução das 12:04 às 12:41. O slide diz isso na linha de fonte.

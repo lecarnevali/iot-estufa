@@ -44,25 +44,32 @@ PASSOS_VIDEO = [
 ]
 FALA_VIDEO = ("Na página do gêmeo o setpoint passa de 24 para 26 graus, sai uma rega de cinco segundos e a umidade do "
               "solo sobe de 67 para 72 por cento, a luz muda de rosa para azul, e no fim aparece o Grafana.")
-GRAFANA_IMAGEM = IMG / "recorte-grafana-graficos.png"
-GRAFANA_ALTO = 3.86
-GRAFANA_MARCAS = [(0.129, 0.62), (0.36, 0.54), (0.565, 0.2), (0.921, 0.76)]
-GRAFANA_CHAMADAS = [
-    ("Aquecimento", f"o Peltier aquece de 23 a 27{NB}°C; a previsão segue"),
-    ("Regime", f"sem Peltier, a caixa segue o ar de fora, 29{NB}°C"),
-    ("Falha provocada", f"12:34, ventoinhas paradas e Peltier a 80{NB}%"),
-    ("Resíduo e alerta", f"−2,1{NB}°C; alerta às 12:37:30. Antes, entre −0,6 e +0,6"),
+VIDEO_GRAFANA = VIDEO / "grafana-navegacao.mp4"
+POSTER_GRAFANA = IMG / "grafana-navegacao-poster.jpg"
+DURACAO_GRAFANA = 36
+HORA_GRAFANA = "13:52"
+PASSOS_GRAFANA = [
+    ("Histórico", f"37{NB}min, das 12:04 às 12:41; a previsão segue a medida"),
+    ("Zoom na falha", f"a partir das 12:34 a previsão sobe a 31,7{NB}°C e a medida fica em 29,7{NB}°C"),
+    ("Resíduo em tela cheia", f"−2,1{NB}°C às 12:38; alerta às 12:37:30"),
+    ("Causa nos outros painéis", f"Peltier aplicado a 80{NB}% sem pedido do controle; ventoinhas em 0"),
 ]
-GRAFANA_FONTE = "O Cygnus grava cada entidade no MySQL e o Grafana lê dali. ESP simulada, 15/12/2026, 12:04 a 12:41. Em laranja, o setpoint."
+GRAFANA_FAIXA = [
+    ("Antes da falha, o resíduo ficou entre −0,6 e +0,6 °C.", {"negrito": True}),
+    ("  O alerta exige mais de 1,2 °C de resíduo por 1 minuto.", {}),
+]
 FALA_GRAFANA = (
     "Tudo o que passa pelo Orion vai para o MySQL pelo Cygnus, uma tabela por entidade, e o Grafana consulta essas "
-    "tabelas. Estes dois painéis são 37 minutos da pilha rodando com a ESP simulada. No da esquerda, a linha verde é "
-    "a temperatura de dentro, a amarela a de fora e a azul a previsão do gêmeo. No começo o Peltier aquece a caixa, "
-    "de 23 para 27 graus, e a previsão acompanha. Depois o Peltier desliga e a caixa segue o ar de fora, que estava "
-    "a 29 graus. Às 12 e 34 provocamos a falha do slide 7: ventoinhas paradas e Peltier forçado a 80 por cento. A previsão "
-    "sobe e a medida não vai junto. No painel da direita, o resíduo, que tinha ficado entre menos 0,6 e mais 0,6 grau, desce a menos "
-    "2,1, e o alerta sai às 12 e 37. É o mesmo painel que vai mostrar a caixa de verdade quando os sensores "
-    "estiverem instalados. Antes do experimento, um slide sobre segurança."
+    "tabelas. Este segundo vídeo, também sem áudio e com roteiro automático, navega pelo painel. Os gráficos mostram "
+    "37 minutos da pilha rodando com a ESP simulada; os cartões do topo mostram o instante da gravação, por isso os "
+    "valores deles são outros. No gráfico de temperatura, a linha verde é a de dentro, a amarela a de fora e a azul "
+    "a previsão do gêmeo. O cursor percorre o aquecimento, de 23 para 27 graus, com a previsão junto, e o regime, em "
+    "que a caixa segue o ar de fora, a 29 graus. Às 12 e 34 provocamos a falha do slide 7: ventoinhas paradas e "
+    "Peltier forçado a 80 por cento. Arrastando o mouse damos zoom nesse trecho: a previsão sobe a 31,7 e a medida "
+    "fica em 29,7. Depois abrimos o resíduo em tela cheia: ele tinha ficado entre menos 0,6 e mais 0,6 grau, desce a "
+    "menos 2,1, e o alerta sai às 12 e 37. Mais abaixo, o painel do Peltier mostra os 80 por cento aplicados sem "
+    "pedido do controle, e o das ventoinhas, zero. É o mesmo painel que vai mostrar a caixa de verdade quando os "
+    "sensores estiverem instalados. Antes do experimento, um slide sobre segurança."
 )
 
 
@@ -526,16 +533,21 @@ def grafana(d: Deck) -> None:
         [("No Grafana, ", False), ("a previsão acompanha a caixa até a falha, e o resíduo vira alerta", True)],
         FALA_GRAFANA,
     )
-    x, y, w, h = d.imagem(GRAFANA_IMAGEM, ESQ, 1.55, LARG, GRAFANA_ALTO, nome="imagem:tela-grafana", alinha="l")
-    for i, (mx, my) in enumerate(GRAFANA_MARCAS, start=1):
-        d.selo(x + mx * w, y + my * h, i, diametro=0.34, tamanho=12.5)
-    largura = (LARG - (len(GRAFANA_CHAMADAS) - 1) * 0.3) / len(GRAFANA_CHAMADAS)
-    for i, (titulo, sub) in enumerate(GRAFANA_CHAMADAS, start=1):
-        cx = ESQ + (i - 1) * (largura + 0.3)
-        d.selo(cx + 0.17, y + h + 0.34, i, diametro=0.34, tamanho=12.5)
-        d.texto(cx + 0.48, y + h + 0.16, largura - 0.5, 0.32, titulo, 15, COBALTO, negrito=True, nome=f"etapa:{i}")
-        d.texto(cx + 0.48, y + h + 0.48, largura - 0.5, 0.52, sub, 13, TINTA, nome=f"etapa:{i}:sub")
-    d.fonte_dado(GRAFANA_FONTE)
+    x, y, w, h = d.video(VIDEO_GRAFANA, POSTER_GRAFANA, ESQ, 1.55, 7.75)
+    px = ESQ + w + 0.38
+    pw = DIR - px
+    d.texto(px, 1.55, pw, 0.35, "O que a gravação mostra", 16, COBALTO, negrito=True, nome="passos:titulo")
+    yy = 2.05
+    for i, (titulo, sub) in enumerate(PASSOS_GRAFANA, start=1):
+        d.selo(px + 0.17, yy + 0.18, i, diametro=0.34, tamanho=12.5)
+        d.texto(px + 0.5, yy, pw - 0.5, 0.32, titulo, 15, COBALTO, negrito=True, nome=f"etapa:{i}")
+        linhas = linhas_de(sub, 13, pw - 0.5)
+        d.texto(px + 0.5, yy + 0.31, pw - 0.5, 0.7, sub, 13, TINTA, nome=f"etapa:{i}:sub")
+        yy += 0.45 + linhas * 0.255 + 0.1
+    d.retangulo(ESQ, y + h + 0.08, LARG, 0.5, COBALTO, nome="faixa")
+    d.texto(ESQ + 0.2, y + h + 0.08, LARG - 0.4, 0.5, [GRAFANA_FAIXA], 14, BRANCO, ancora="m", nome="faixa:texto")
+    d.fonte_dado(f"Gravação sem áudio ({DURACAO_GRAFANA}{NB}s), 15/12/2026, {HORA_GRAFANA}; roteiro automático. "
+                 "Gráficos: ESP simulada, 12:04 a 12:41. Cartões do topo: hora da gravação.")
 
 
 def seguranca(d: Deck) -> None:
@@ -751,8 +763,8 @@ def conferir(d: Deck) -> list[str]:
     total = len(d.prs.slides)
     if total > 15:
         problemas.append(f"{total} slides; o teto é 15")
-    if d.videos != 2:
-        problemas.append(f"{d.videos} vídeos embutidos; eram esperados 2")
+    if d.videos != 3:
+        problemas.append(f"{d.videos} vídeos embutidos; eram esperados 3")
     fontes = set()
     for slide in d.prs.slides:
         for forma in slide.shapes:
