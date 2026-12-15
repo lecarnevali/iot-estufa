@@ -1,0 +1,796 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["python-pptx>=1.0.2", "pillow>=10"]
+# ///
+"""Monta o deck do seminário da mini estufa sobre o template FEI_TEMPLATE_2024.pptx.
+
+    uv run montar_deck.py            # grava ../mini-estufa-seminario.pptx e imprime a conferência mecânica
+
+Os números vêm de `dados/metricas.md` (cópia de MiniEstufa/simulacao/resultados/); as figuras, de `figuras.py`;
+as capturas e os vídeos, de `../img/` e `../video/`.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from kit import (ALERTA, ATLANTICO, BRANCO, CIANO, CIANO_CLARO, CINZA, CINZA_ESCURO, COBALTO, DIR, ESQ, GELO, LARANJA,
+                 LARG, TINTA, VERDE, Deck, cor, largura_de, linhas_de, pol)
+from pptx.enum.text import MSO_ANCHOR
+from pptx.util import Pt
+
+AQUI = Path(__file__).resolve().parent
+RAIZ = AQUI.parent
+IMG = RAIZ / "img"
+VIDEO = RAIZ / "video"
+SAIDA = RAIZ / "mini-estufa-seminario.pptx"
+RODAPE = "PEL220 · Internet das Coisas e Gêmeos Digitais · Seminário final · dezembro de 2026"
+NB = " "
+MONO = "Courier New"
+GREGO = "Times New Roman"
+
+
+# ---- peças da plataforma (slides do vídeo e do Grafana); os textos descrevem o que as capturas mostram
+VIDEO_PLATAFORMA = VIDEO / "plataforma-uso.mp4"
+POSTER_PLATAFORMA = IMG / "plataforma-uso-poster.jpg"
+DURACAO_VIDEO = 35
+PASSOS_VIDEO = [
+    ("Configuração", f"o setpoint passa de 24 para 26{NB}°C"),
+    ("Rega manual", f"5{NB}s de bomba; o solo sobe de 67 para 72{NB}%"),
+    ("Luz de cultivo", "a cor passa de rosa para azul"),
+    ("Grafana", "o histórico das 12:04 às 12:41, que está no próximo slide"),
+]
+FALA_VIDEO = ("Na página do gêmeo o setpoint passa de 24 para 26 graus, sai uma rega de cinco segundos e a umidade do "
+              "solo sobe de 67 para 72 por cento, a luz muda de rosa para azul, e no fim aparece o Grafana.")
+GRAFANA_IMAGEM = IMG / "recorte-grafana-graficos.png"
+GRAFANA_ALTO = 3.75
+GRAFANA_MARCAS = [(0.129, 0.62), (0.36, 0.54), (0.565, 0.2), (0.921, 0.76)]
+GRAFANA_CHAMADAS = [
+    ("Aquecimento", f"o Peltier aquece de 23 a 27{NB}°C; a previsão segue"),
+    ("Regime", f"sem Peltier, a caixa segue o ar de fora, 29{NB}°C"),
+    ("Falha provocada", "ventoinhas paradas às 12:34: a medida não sobe"),
+    ("Resíduo e alerta", f"−2,1{NB}°C; alerta às 12:37. Antes, de −0,6 a +0,6"),
+]
+GRAFANA_FONTE = "Grafana, painel “Mini estufa PEL220”, ESP simulada, 15/12/2026, 12:04 a 12:41. O degrau do setpoint no fim é um teste de configuração."
+FALA_GRAFANA = (
+    "Tudo o que passa pelo Orion vai para o MySQL pelo Cygnus, uma tabela por entidade, e o Grafana consulta essas "
+    "tabelas. Estes dois painéis são 37 minutos da pilha rodando com a ESP simulada. No da esquerda, a linha verde é "
+    "a temperatura de dentro, a amarela a de fora e a azul a previsão do gêmeo. No começo o Peltier aquece a caixa, "
+    "de 23 para 27 graus, e a previsão acompanha. Depois o Peltier desliga e a caixa segue o ar de fora, que estava "
+    "a 29 graus. Às 12 e 34 provocamos a falha do slide anterior: sem as ventoinhas, a previsão sobe e a medida não "
+    "vai junto. No painel da direita, o resíduo, que tinha ficado entre menos 0,6 e mais 0,6 grau, desce a menos "
+    "2,1, e o alerta sai às 12 e 37. É o mesmo painel que vai mostrar a caixa de verdade quando os sensores "
+    "estiverem instalados. Antes do experimento, um slide sobre segurança."
+)
+
+
+def capa(d: Deck) -> None:
+    slide = d.prs.slides.add_slide(d.layouts["Capa com figura_1"])
+    d.slide, d.numero = slide, d.numero + 1
+    for ph in slide.placeholders:
+        indice = ph.placeholder_format.idx
+        if indice == 0:
+            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(1.95), pol(5.82), pol(1.95)
+            trecho = ph.text_frame.paragraphs[0].add_run()
+            trecho.text = "Mini estufa com Peltier e gêmeo digital"
+            trecho.font.name, trecho.font.bold, trecho.font.size = "Poppins", True, Pt(34)
+        elif indice == 1:
+            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(4.1), pol(5.82), pol(0.85)
+            ph.text_frame.text = "Guilherme, Leandro, Luís Carlos\ve Lucas Mateus de Moraes"
+        elif indice == 17:
+            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(5.1), pol(5.82), pol(0.65)
+            trecho = ph.text_frame.paragraphs[0].add_run()
+            trecho.text = "PEL220 · Internet das Coisas e Gêmeos Digitais · Seminário final, dezembro de 2026"
+            trecho.font.name, trecho.font.italic, trecho.font.size = "Poppins", False, Pt(14)
+        elif indice == 10:
+            foto = ph.insert_picture(str(IMG / "foto-interior-luz.jpg"))
+            foto.name = "capa:foto"
+    d.notas(
+        "Boa noite. Somos o grupo da mini estufa. Em quinze minutos vamos mostrar uma caixa de cultivo pequena, "
+        "projetada para ser aquecida por uma pastilha Peltier, que conversa com a plataforma FIWARE das aulas e tem "
+        "um gêmeo digital que prevê a temperatura e comanda os atuadores. A foto é do interior da caixa no "
+        "laboratório, com a luz de cultivo acesa. Começamos pela pergunta que o projeto quer responder."
+    )
+
+
+def pergunta(d: Deck) -> None:
+    d.novo(
+        [("A pergunta: um gêmeo digital cuida da caixa ", False), ("melhor que uma rotina por horário?", True)],
+        "A pergunta do projeto é esta: um gêmeo digital alimentado pelo FIWARE mantém a caixa na faixa de temperatura "
+        "e o solo úmido, e percebe falhas físicas, melhor do que uma rotina fixa por horário? O foco é o gêmeo e o "
+        "experimento de controle, não o resultado do cultivo. Guardem um detalhe da comparação: a linha de base não "
+        "olha sensor nenhum e não aquece a caixa; a nossa estratégia controla pelo que mede e usa o modelo para "
+        "acusar falha. Então o ganho de temperatura vem do controle pela medida, e o que o modelo acrescenta é o "
+        "alerta. Antes da caixa, um minuto sobre o que já existe.",
+    )
+    d.texto(ESQ, 1.58, LARG, 0.4, "“Melhor” quer dizer três coisas que medimos:", 18, COBALTO, nome="chamada")
+    largura, vao = 3.95, 0.28
+    cartoes = [
+        ("Temperatura na faixa", f"De dia, 24 a 27{NB}°C; à noite, 20 a 23{NB}°C. Medimos a parcela do tempo dentro da faixa."),
+        ("Solo úmido", f"A rega entra quando o solo cai abaixo de 40{NB}%. Medimos o tempo com o solo abaixo de 35{NB}%."),
+        ("Falha percebida", f"Meta: tampa aberta ou ventoinha parada viram alerta em menos de 10{NB}min, sem alarme falso."),
+    ]
+    for i, (titulo, corpo) in enumerate(cartoes):
+        x = ESQ + i * (largura + vao)
+        d.retangulo(x, 2.15, largura, 3.0, GELO, nome=f"cartao:{i + 1}")
+        d.retangulo(x, 2.15, largura, 0.09, COBALTO, nome=f"cartao:{i + 1}:acento")
+        d.texto(x + 0.3, 2.36, 1.0, 0.75, str(i + 1), 38, CIANO, negrito=True, entre=1.0, nome=f"numero:{i + 1}")
+        d.texto(x + 0.3, 3.12, largura - 0.6, 0.4, titulo, 18, COBALTO, negrito=True, nome=f"cartao:{i + 1}:titulo")
+        d.texto(x + 0.3, 3.58, largura - 0.6, 1.5, corpo, 16, TINTA, nome=f"cartao:{i + 1}:corpo")
+    meio = LARG / 2 - 0.14
+    d.retangulo(ESQ, 5.33, meio, 1.2, None, borda=LARANJA, espessura=1.5, nome="comparacao:base")
+    d.texto(ESQ + 0.25, 5.43, meio - 0.5, 0.35, "Linha de base", 16, LARANJA, negrito=True, nome="comparacao:base:titulo")
+    d.texto(ESQ + 0.25, 5.8, meio - 0.5, 0.65, "Rotina fixa por horário: não olha sensor nenhum e não aquece a caixa.", 15,
+            TINTA, nome="comparacao:base:corpo")
+    x2 = ESQ + meio + 0.28
+    d.retangulo(x2, 5.33, meio, 1.2, None, borda=COBALTO, espessura=1.5, nome="comparacao:gemeo")
+    d.texto(x2 + 0.25, 5.43, meio - 0.5, 0.35, "Gêmeo + rotina", 16, COBALTO, negrito=True, nome="comparacao:gemeo:titulo")
+    d.texto(x2 + 0.25, 5.8, meio - 0.5, 0.65, "Controla pelo que mede, a cada 10 s, e acusa falha pelo que o modelo prevê.", 15,
+            TINTA, nome="comparacao:gemeo:corpo")
+
+
+def tabela(d: Deck, cabecas, linhas, larguras, y=1.55, alto_cabeca=0.48, alto_linha=0.66, tamanho=14, nome="tabela"):
+    """Tabela nativa com linhas de altura igual. Cada célula é (texto, tinta, negrito, fundo) ou uma lista de
+    parágrafos [(texto, tinta, negrito, tamanho)], sempre com o mesmo fundo da linha."""
+    peca = d.slide.shapes.add_table(len(linhas) + 1, len(larguras), pol(ESQ), pol(y), pol(sum(larguras)),
+                                    pol(alto_cabeca + alto_linha * len(linhas)))
+    peca.name = nome
+    grade = peca.table
+    tbl_pr = grade._tbl.tblPr
+    for estilo in tbl_pr.findall("{http://schemas.openxmlformats.org/drawingml/2006/main}tableStyleId"):
+        tbl_pr.remove(estilo)
+    grade.first_row = True
+    grade.horz_banding = False
+    for i, largura in enumerate(larguras):
+        grade.columns[i].width = pol(largura)
+
+    def celula(l, c, paragrafos, fundo):
+        cel = grade.cell(l, c)
+        cel.fill.solid()
+        cel.fill.fore_color.rgb = cor(fundo)
+        cel.margin_left = cel.margin_right = pol(0.14)
+        cel.margin_top = cel.margin_bottom = pol(0.05)
+        cel.vertical_anchor = MSO_ANCHOR.MIDDLE
+        altura = 0.0
+        for i, (texto, tinta, negrito, tam) in enumerate(paragrafos):
+            paragrafo = cel.text_frame.paragraphs[0] if i == 0 else cel.text_frame.add_paragraph()
+            paragrafo.line_spacing = 1.05
+            trecho = paragrafo.add_run()
+            trecho.text = texto
+            trecho.font.name = "Poppins"
+            trecho.font.size = Pt(tam)
+            trecho.font.bold = negrito
+            trecho.font.color.rgb = cor(tinta)
+            altura += linhas_de(texto, tam, larguras[c] - 0.28, negrito) * tam * 1.05 * 1.25 / 72
+        limite = (alto_cabeca if l == 0 else alto_linha) - 0.1
+        if altura > limite + 0.03:
+            d.problemas.append(f"slide {d.numero}: célula ({l},{c}) da tabela pede {altura:.2f} pol e a linha tem {limite:.2f}")
+
+    for c, cabeca in enumerate(cabecas):
+        celula(0, c, [(cabeca, BRANCO, True, tamanho)], COBALTO)
+    grade.rows[0].height = pol(alto_cabeca)
+    for l, (fundo, celulas) in enumerate(linhas, start=1):
+        for c, conteudo in enumerate(celulas):
+            celula(l, c, conteudo, fundo)
+        grade.rows[l].height = pol(alto_linha)
+    fim = y + alto_cabeca + alto_linha * len(linhas)
+    if fim > 6.45:
+        d.problemas.append(f"slide {d.numero}: tabela vai até {fim:.2f} pol")
+    return fim
+
+
+def relacionados(d: Deck) -> None:
+    d.novo(
+        [("Já há FIWARE no campo e gêmeos digitais de fazenda; ", False), ("aqui os dois se juntam numa caixa com linha de base", True)],
+        "Onde este trabalho se encaixa. Martínez e colegas montaram em 2016 uma bancada de testes para saber se o "
+        "FIWARE aguenta a agricultura de precisão; usamos a mesma pilha, e aqui ela também devolve comandos. Alves e "
+        "colegas, em 2019, com gente da FEI no projeto SWAMP, descrevem um gêmeo digital de fazenda ainda inicial: a "
+        "sonda de solo manda dados e um painel mostra. Verdouw e colegas propõem uma tipologia e um arcabouço para "
+        "gêmeos digitais no campo, com um caso em estufa. Pylianidis e colegas revisaram 28 casos de 2017 a 2020 e "
+        "compararam a maturidade deles. E a detecção de falha por resíduo vem da literatura de controle, resumida por "
+        "Isermann. O que fazemos de diferente é juntar tudo numa caixa pequena: o gêmeo prevê e comanda, acusa falha "
+        "pelo resíduo e é comparado com uma linha de base. O limite, que vai aparecer várias vezes: a avaliação "
+        "ainda é simulada. Agora, a caixa.\n\n"
+        "Referências: Martínez et al., Sensors 16(11):1979, 2016, DOI 10.3390/s16111979. Alves et al., IEEE GHTC "
+        "2019, DOI 10.1109/GHTC46095.2019.9033075. Verdouw et al., Agricultural Systems 189:103046, 2021, DOI "
+        "10.1016/j.agsy.2020.103046. Pylianidis et al., Computers and Electronics in Agriculture 184:105942, 2021, "
+        "DOI 10.1016/j.compag.2020.105942. Isermann, Annual Reviews in Control 29(1):71-85, 2005, DOI "
+        "10.1016/j.arcontrol.2004.12.002. Kritzinger et al., IFAC-PapersOnLine 51(11):1016-1022, 2018, DOI "
+        "10.1016/j.ifacol.2018.08.474.",
+    )
+    obras = [
+        ("Martínez et al. (2016)", "Sensors",
+         "Bancada de testes do FIWARE para agricultura de precisão, com carga simulada",
+         "A mesma pilha FIWARE; aqui ela também devolve comandos à caixa"),
+        ("Alves et al. (2019)", "IEEE GHTC",
+         "Gêmeo digital de fazenda em estágio inicial: sonda de solo e painel (projeto SWAMP)",
+         "Aqui o ciclo fecha: o serviço comanda aquecimento, rega e luz"),
+        ("Verdouw et al. (2021)", "Agricultural Systems",
+         "Tipologia e arcabouço de gêmeos digitais no campo; cinco casos, um em estufa",
+         "Um caso de bancada, com código aberto, que sobe com um comando"),
+        ("Pylianidis et al. (2021)", "Comput. Electron. Agric.",
+         "Revisão de 28 casos de gêmeo digital na agricultura, de 2017 a 2020",
+         "Medimos o ganho contra uma linha de base, por ora em simulação"),
+        ("Isermann (2005)", "Annual Reviews in Control",
+         "Detecção de falha por modelo: o resíduo entre processo e modelo é o sintoma",
+         f"Resíduo de um modelo térmico de 1ª ordem, com limiar de 1,2{NB}°C"),
+    ]
+    linhas = []
+    for i, (autor, onde, faz, muda) in enumerate(obras):
+        fundo = GELO if i % 2 == 0 else BRANCO
+        linhas.append((fundo, [
+            [(autor, COBALTO, True, 14), (onde, CINZA_ESCURO, False, 12)],
+            [(faz, TINTA, False, 14)],
+            [(muda, TINTA, False, 14)],
+        ]))
+    linhas.append((CIANO_CLARO, [
+        [("Este trabalho", COBALTO, True, 14)],
+        [("FIWARE das aulas, gêmeo que prevê e comanda, alerta por resíduo e linha de base", COBALTO, True, 14)],
+        [("Limite: a avaliação ainda é simulada; os sensores não estão na caixa", COBALTO, True, 14)],
+    ]))
+    tabela(d, ["Trabalho", "O que faz", "O que muda neste projeto"], linhas, [2.95, 4.95, LARG - 7.9], alto_linha=0.72,
+           nome="tabela:relacionados")
+    d.fonte_dado("Classificação de modelo, sombra e gêmeo digital: Kritzinger et al. (2018), no slide do gêmeo. Referências com DOI nas notas.")
+
+
+def bancada(d: Deck) -> None:
+    d.novo(
+        [("A caixa está montada e a luz de cultivo acende; ", True), ("os sensores ainda não estão nela", False)],
+        "Esta é a bancada no laboratório. À esquerda, a foto com as peças numeradas. À direita, um vídeo de 35 "
+        "segundos, sem áudio: a vista geral, a luz de cultivo acendendo, a planta com o bico da mangueira, o interior "
+        "da caixa e a aba sendo posta sobre a abertura. Três avisos, para ninguém ler mais do que há. A pastilha "
+        "Peltier e a ESP32 que serve de gateway não aparecem na foto. O vídeo não mostra rega com água nem o comando "
+        "saindo da plataforma. E o principal: os dois DHT22 e o sensor de solo estão no projeto e no firmware, mas "
+        "ainda não estão na caixa. Por isso a bancada ainda não gera medida, e toda a avaliação que vem adiante é "
+        "simulada. Vamos ver por onde as medidas vão passar.",
+    )
+    mw, vao = 6.05, 0.31
+    mh = mw * 9 / 16
+    x0, y0, w0, h0 = d.imagem(IMG / "foto-bancada-geral.jpg", ESQ, 1.55, mw, mh, nome="imagem:bancada", alinha="l")
+    marcas = [(560, 215), (712, 470), (838, 332), (892, 545), (1042, 512), (1330, 345), (1078, 708)]
+    for i, (mx, my) in enumerate(marcas, start=1):
+        d.selo(x0 + mx / 1920 * w0, y0 + my / 1080 * h0, i, diametro=0.32, tamanho=12)
+    itens = [
+        "Notebook, USB até a ESP32",
+        "ESP32 da caixa",
+        "Módulo de relés",
+        "Ventoinha",
+        "Fita de LED: luz de cultivo",
+        "Reservatório e mangueira",
+        "Copo com a planta",
+    ]
+    coluna = mw / 2
+    for i, item in enumerate(itens):
+        cx = ESQ + (i // 4) * coluna
+        cy = 5.06 + (i % 4) * 0.31
+        d.selo(cx + 0.15, cy + 0.13, i + 1, diametro=0.27, tamanho=11)
+        d.texto(cx + 0.38, cy, coluna - 0.42, 0.3, item, 12.5, TINTA, nome=f"legenda:{i + 1}")
+    d.texto(ESQ + coluna + 0.38, 5.06 + 3 * 0.31, coluna - 0.42, 0.5, "Fora da foto: o Peltier e a ESP32 gateway", 12,
+            CINZA_ESCURO, entre=1.0, nome="legenda:fora")
+    vx = ESQ + mw + vao
+    d.video(VIDEO / "bancada-demo.mp4", IMG / "bancada-demo-poster.jpg", vx, 1.55, mw)
+    d.retangulo(vx, 5.08, mw, 1.28, CIANO_CLARO, nome="aviso")
+    d.texto(vx + 0.22, 5.17, mw - 0.44, 1.12,
+            "Os dois DHT22 e o sensor de solo estão no projeto e no firmware, mas ainda fora da caixa. "
+            "Por isso a avaliação é simulada.", 15.5, COBALTO, nome="aviso:texto")
+    d.fonte_dado("Foto e vídeo sem áudio (35 s), laboratório, 14/12/2026. O vídeo não mostra rega com água nem comando vindo da plataforma.")
+
+
+def arquitetura(d: Deck) -> None:
+    d.novo(
+        [("Medidas sobem e comandos descem ", False), ("pelo mesmo caminho FIWARE", True)],
+        "Pelo projeto, a ESP32 da caixa fala por ESP-NOW com uma segunda ESP32, a gateway, ligada no USB do PC "
+        "servidor. No PC, uma ponte serial entrega as mensagens ao Mosquitto. O IoT Agent traduz MQTT em entidades "
+        "NGSI no Orion. O Orion notifica o Cygnus, que grava no MySQL, e o Grafana lê de lá. O gêmeo, que é o nosso "
+        "serviço, lê o Orion a cada dez segundos e escreve os comandos no próprio Orion. Três decisões moldaram "
+        "isso. ESP-NOW, porque a rede Wi-Fi da FEI isola os aparelhos. Relés, que já tínhamos; o custo é que o "
+        "Peltier só liga e desliga e só aquece. E a ponte MQTT com a nuvem, para acessar de casa sem abrir porta no "
+        "laboratório. As caixas tracejadas não aparecem nas capturas desta apresentação: nelas, uma ESP simulada "
+        "publica direto no Mosquitto. No Orion, cada uma dessas peças vira uma entidade; é o próximo slide.",
+    )
+    w, h, passo = 1.75, 1.05, 2.25
+    colunas = [ESQ + i * passo for i in range(4)]
+    linhas = [1.85, 3.45, 5.05]
+    campo = (CIANO_CLARO, TINTA, None)
+    aulas = (COBALTO, BRANCO, None)
+    nosso = (ATLANTICO, BRANCO, None)
+    nuvem = (BRANCO, TINTA, CINZA)
+    nos = [
+        (0, 0, "ESP32 da caixa", "sensores, relés e LEDs", campo, False),
+        (1, 0, "ESP32 gateway", "no USB do PC", campo, True),
+        (3, 0, "Gêmeo", "modelo + rotina", nosso, False),
+        (0, 1, "HiveMQ Cloud", "MQTT na nuvem", nuvem, True),
+        (1, 1, "Mosquitto", "broker MQTT", aulas, False),
+        (2, 1, "IoT Agent", "MQTT ⇄ NGSI", aulas, False),
+        (3, 1, "Orion", "estado atual", aulas, False),
+        (0, 2, "Painel remoto", "celular ou casa", nosso, True),
+        (1, 2, "Grafana", "painéis", aulas, False),
+        (2, 2, "MySQL", "histórico", aulas, False),
+        (3, 2, "Cygnus", "grava o histórico", aulas, False),
+    ]
+    for c, l, titulo, sub, (fundo, tinta, borda), fora in nos:
+        d.caixa_diagrama(colunas[c], linhas[l], w, h, titulo, sub, fundo, tinta, TINTA if fora else borda, tracejado=fora)
+
+    def horizontal(c, l, rotulo, pontas="ambas"):
+        y = linhas[l] + h / 2
+        d.seta(colunas[c] + w + 0.04, y, colunas[c + 1] - 0.04, y, pontas=pontas)
+        meio = (colunas[c] + w + colunas[c + 1]) / 2
+        d.texto(meio - 0.8, linhas[l] - 0.27, 1.6, 0.25, rotulo, 12, TINTA, alinha="c", nome="diagrama:rotulo")
+        return meio, y
+
+    def vertical(c, l, rotulo, pontas="ambas", lado="d"):
+        x = colunas[c] + w / 2
+        d.seta(x, linhas[l] + h + 0.04, x, linhas[l + 1] - 0.04, pontas=pontas)
+        d.texto(x + 0.1 if lado == "d" else x - 1.7, linhas[l] + h + 0.02, 1.6, 0.25, rotulo, 12, TINTA,
+                alinha="l" if lado == "d" else "r", nome="diagrama:rotulo")
+
+    m1, y1 = horizontal(0, 0, "ESP-NOW")
+    vertical(1, 0, "USB, ponte serial")
+    m3, y3 = horizontal(0, 1, "ponte TLS")
+    horizontal(1, 1, "MQTT")
+    horizontal(2, 1, "NGSI v2")
+    vertical(3, 0, "lê e comanda, 10 s", lado="e")
+    vertical(3, 1, "notifica", pontas="fim", lado="e")
+    vertical(0, 1, "estado e pedidos")
+    y = linhas[2] + h / 2  # o histórico corre da direita para a esquerda: Cygnus -> MySQL -> Grafana
+    d.seta(colunas[3] - 0.04, y, colunas[2] + w + 0.04, y, pontas="fim")
+    d.seta(colunas[2] - 0.04, y, colunas[1] + w + 0.04, y, pontas="fim")
+    d.selo(m1, y1 + 0.3, 1, diametro=0.32, tamanho=12)
+    d.selo(colunas[0] + 0.02, linhas[0] + 0.02, 2, diametro=0.32, tamanho=12)
+    d.selo(m3, y3 + 0.3, 3, diametro=0.32, tamanho=12)
+    legenda = [(CIANO_CLARO, None, False, "bancada"), (COBALTO, None, False, "plataforma das aulas"),
+               (ATLANTICO, None, False, "serviços do projeto"), (BRANCO, CINZA, False, "nuvem"),
+               (BRANCO, TINTA, True, "tracejado: fora das capturas, que usam a ESP simulada")]
+    lx = ESQ
+    for fundo, borda, traco, rotulo in legenda:
+        d.retangulo(lx, 6.52, 0.22, 0.22, fundo, borda=borda, espessura=1.25, nome="diagrama:legenda", tracejado=traco)
+        largura = largura_de(rotulo, 12) + 0.08
+        d.texto(lx + 0.3, 6.49, largura, 0.28, rotulo, 12, TINTA, nome="diagrama:legenda:texto")
+        lx += 0.3 + largura + 0.26
+    if lx - 0.3 > DIR:
+        d.problemas.append(f"slide {d.numero}: a legenda do diagrama vai até {lx - 0.3:.2f} pol")
+    px = 9.5
+    d.texto(px, 1.58, DIR - px, 0.35, "Três decisões, três custos", 15.5, COBALTO, negrito=True, nome="decisoes:titulo")
+    decisoes = [
+        ("ESP-NOW até uma gateway no USB", "A rede Wi-Fi da FEI isola os aparelhos. Custo: uma ESP32 a mais."),
+        ("Relés no lugar de MOSFET com PWM", f"Já estavam à mão e isolam o 12{NB}V. Custo: só liga e desliga, e o Peltier não resfria."),
+        ("Ponte MQTT com a nuvem", "O PC só abre conexão de saída, com TLS. Custo: só um resumo do estado sai do laboratório."),
+    ]
+    y = 2.08
+    for i, (titulo, corpo) in enumerate(decisoes, start=1):
+        d.selo(px + 0.16, y + 0.17, i, diametro=0.32, tamanho=12)
+        larg = DIR - px - 0.46
+        d.texto(px + 0.46, y, larg, 0.6, titulo, 14, TINTA, negrito=True, nome=f"decisoes:{i}")
+        alto = linhas_de(titulo, 14, larg, True) * 14 * 1.4 / 72
+        d.texto(px + 0.46, y + alto + 0.03, larg, 0.95, corpo, 12.5, TINTA, nome=f"decisoes:{i}:corpo")
+        y += 1.44
+
+
+def modelo_de_dados(d: Deck) -> None:
+    d.novo(
+        [("Cada sensor e atuador é ", False), ("uma entidade NGSI da caixa", True)],
+        "No Orion, cada sensor e cada atuador é um dispositivo do IoT Agent e uma entidade NGSI versão 2, ligada à "
+        "caixa pelo atributo refGreenhouse, como na estufa das aulas. Os três sensores publicam a cada cinco "
+        "segundos. Os quatro atuadores aceitam comandos; no Peltier o comando é uma porcentagem, mas com relé a "
+        "placa só aplica zero ou cem. No centro ficam as duas entidades que a plataforma cria: a configuração da "
+        "caixa, que qualquer interface pode editar, e a do gêmeo, que o nosso serviço escreve com a previsão, o "
+        "resíduo e o alerta. Embaixo, um exemplo de medida e um de comando em MQTT. É essa entidade do gêmeo que "
+        "explica o próximo slide.",
+    )
+    cw, vao = 3.35, 1.5
+    alto, passo, y0 = 0.82, 0.94, 1.95
+    cx, cwc = ESQ + cw + vao, LARG - 2 * cw - 2 * vao
+    ax = DIR - cw
+
+    def grupo(x, titulo, itens):
+        d.texto(x, 1.55, cw, 0.3, titulo, 14, COBALTO, negrito=True, nome="grupo")
+        meios = []
+        for i, (nome, sub) in enumerate(itens):
+            y = y0 + i * passo
+            d.retangulo(x, y, cw, alto, CIANO_CLARO, nome="diagrama:entidade")
+            d.texto(x + 0.16, y + 0.1, cw - 0.3, 0.3, nome, 13.5, COBALTO, negrito=True, fonte=MONO, nome="diagrama:id")
+            d.texto(x + 0.16, y + 0.44, cw - 0.3, 0.3, sub, 12, TINTA, nome="diagrama:atributos")
+            meios.append(y + alto / 2)
+        return meios
+
+    ys = grupo(ESQ, "Sensores · publicam a cada 5 s", [
+        ("AirSensor:001", "ar de dentro · temperature, humidity"),
+        ("AirSensor:002", "ar de fora · entrada do gêmeo"),
+        ("SoilSensor:001", "solo · soilMoisture"),
+    ])
+    ya = grupo(ax, "Atuadores · recebem comandos", [
+        ("Peltier:001", f"pwm, off · com relé, 0 ou 100{NB}%"),
+        ("Fan:001", "on, off"),
+        ("Pump:001", "regar (segundos), off"),
+        ("GrowLight:001", "cor, off"),
+    ])
+    d.retangulo(cx, y0, cwc, 1.8, COBALTO, nome="diagrama:caixa")
+    d.texto(cx + 0.08, y0 + 0.14, cwc - 0.16, 0.3, "MiniGreenhouse:001", 13, BRANCO, negrito=True, fonte=MONO, alinha="c", nome="diagrama:id")
+    d.texto(cx + 0.15, y0 + 0.55, cwc - 0.3, 1.2, "configuração da caixa: faixas de dia e de noite, modo de controle, rega e luz",
+            12, BRANCO, alinha="c", nome="diagrama:atributos")
+    yt = 4.3
+    d.retangulo(cx, yt, cwc, 1.29, ATLANTICO, nome="diagrama:caixa")
+    d.texto(cx + 0.08, yt + 0.14, cwc - 0.16, 0.3, "DigitalTwin:001", 13, BRANCO, negrito=True, fonte=MONO, alinha="c", nome="diagrama:id")
+    d.texto(cx + 0.15, yt + 0.52, cwc - 0.3, 0.75, "previsão, resíduo, esforço e alerta, escritos pelo gêmeo", 12, BRANCO,
+            alinha="c", nome="diagrama:atributos")
+    alvo = y0 + 0.9
+    # uma chave por grupo e uma só seta até a caixa: todos apontam para ela por refGreenhouse
+    xe = ESQ + cw + 0.1
+    d.seta(xe, ys[0], xe, ys[-1], pontas="nenhuma")
+    d.seta(xe, alvo, cx - 0.04, alvo, pontas="fim")
+    d.texto(xe + 0.03, alvo - 0.3, cx - xe - 0.06, 0.26, "refGreenhouse", 12, TINTA, fonte=MONO, alinha="c", nome="diagrama:rotulo")
+    xd = ax - 0.1
+    d.seta(xd, ya[0], xd, ya[-1], pontas="nenhuma")
+    d.seta(xd, alvo, cx + cwc + 0.04, alvo, pontas="fim")
+    d.texto(cx + cwc + 0.03, alvo - 0.3, xd - cx - cwc - 0.06, 0.26, "refGreenhouse", 12, TINTA, fonte=MONO, alinha="c", nome="diagrama:rotulo")
+    d.seta(cx + cwc / 2, yt - 0.04, cx + cwc / 2, y0 + 1.84, pontas="fim")
+    meio = (LARG - 0.3) / 2
+    d.retangulo(ESQ, 5.74, LARG, 0.66, GELO, nome="mqtt")
+    exemplos = [("Medida, em MQTT", "/json/miniestufa/dhtin/attrs  {\"t\": 24.1, \"h\": 61.0}"),
+                ("Comando, em MQTT", "/miniestufa/bomba/cmd  {\"regar\": 5}")]
+    for i, (rotulo, exemplo) in enumerate(exemplos):
+        x = ESQ + 0.2 + i * (meio + 0.1)
+        d.texto(x, 5.79, meio - 0.2, 0.26, rotulo, 12, COBALTO, negrito=True, nome="mqtt:rotulo")
+        d.texto(x, 6.07, meio - 0.2, 0.28, exemplo, 12, TINTA, fonte=MONO, nome="mqtt:exemplo")
+    d.fonte_dado("Histórico: o Cygnus grava uma tabela por entidade no MySQL. Fonte: modelo-mini-estufa.pdf, seção 4.")
+
+
+def gemeo(d: Deck) -> None:
+    d.novo(
+        [("O gêmeo prevê a temperatura e ", False), ("acusa falha quando a medida foge da previsão", True)],
+        "O gêmeo é um modelo térmico de primeira ordem: a temperatura da caixa tende à de fora e sobe com o esforço "
+        "do Peltier. Os dois parâmetros ainda são provisórios; saem de um ensaio de degrau. O resíduo é a medida "
+        "menos a previsão. Se ele passa de 1,2 grau, para cima ou para baixo, por um minuto seguido, vira alerta. "
+        "Não usamos aprendizado de máquina: é um modelo físico com um limiar no resíduo; o serviço também tem um "
+        "controle fuzzy, guardado para a montagem com MOSFET. Pela classificação de Kritzinger é gêmeo digital, e "
+        "não sombra, porque as medidas entram e os comandos saem sem ninguém no meio; hoje esse ciclo roda com a "
+        "ESP simulada. À direita está a página do gêmeo num teste nosso: desligamos as ventoinhas com o Peltier "
+        "ligado. A ESP simulada aceita porcentagem, por isso os 80 por cento; a placa com relé só liga ou desliga. "
+        "A caixa aqueceu menos que o previsto, o resíduo chegou a menos 2,1 graus e o alerta apareceu em uns três "
+        "minutos e meio. Foi um episódio só. Essa página faz parte da plataforma, que mostramos rodando agora.",
+    )
+    w = 5.2
+    d.retangulo(ESQ, 1.55, w, 1.32, GELO, nome="formula")
+    tau = ("τ", {"fonte": GREGO, "italico": True})
+    d.texto(ESQ + 0.15, 1.64, w - 0.3, 0.55, [[
+        ("dT/dt = (T", {}), ("fora", {"nivel": "sub"}), (" − T) / ", {}), tau, (" + K · u", {}),
+    ]], 22, COBALTO, negrito=True, alinha="c", nome="numero:formula")
+    d.texto(ESQ + 0.15, 2.26, w - 0.3, 0.55, [[
+        tau, (f" = 600{NB}s e K = 1,7 × 10", {}), ("−4", {"nivel": "sobre"}),
+        (f" °C/(s·%), provisórios até o ensaio de degrau; u = 0 ou 100{NB}% (relé)", {}),
+    ]], 12, TINTA, alinha="c", nome="formula:legenda")
+    passos = [
+        f"A cada 10{NB}s integra o modelo com a temperatura de fora e o esforço aplicado pela ESP.",
+        "Calcula o resíduo: medida menos previsão.",
+        f"|Resíduo| acima de 1,2{NB}°C por 1{NB}min seguido vira alerta: tampa aberta, ventoinha parada ou Peltier solto.",
+    ]
+    y = 3.02
+    for i, passo in enumerate(passos, start=1):
+        d.selo(ESQ + 0.18, y + 0.18, i, diametro=0.34, tamanho=12.5)
+        linhas = linhas_de(passo, 14, w - 0.55)
+        d.texto(ESQ + 0.5, y + (0.04 if linhas == 1 else 0), w - 0.55, 0.95, passo, 14, TINTA, nome=f"etapa:{i}")
+        y += 0.24 + linhas * 0.275
+    d.retangulo(ESQ, 5.5, w, 0.92, CIANO_CLARO, nome="classificacao")
+    d.texto(ESQ + 0.18, 5.57, w - 0.36, 0.8,
+            "Gêmeo digital, não sombra (Kritzinger et al., 2018): medidas entram e comandos saem sozinhos. "
+            "Sem aprendizado de máquina: modelo físico e limiar.", 12, COBALTO, nome="classificacao:texto")
+    ix = ESQ + w + 0.35
+    iw = DIR - ix
+    x, y, wi, hi = d.imagem(IMG / "recorte-gemeo-alerta-caixa.png", ix, 1.55, iw, 3.95, nome="imagem:tela-gemeo", alinha="l")
+    d.retangulo(ix, y + hi + 0.1, iw, 0.72, ALERTA, nome="alerta")
+    d.texto(ix + 0.2, y + hi + 0.1, iw - 0.4, 0.72,
+            "Alerta na página: “caixa fora do previsto pelo gêmeo há mais de 1 min: ventoinha, tampa aberta ou Peltier?”",
+            13.5, BRANCO, negrito=True, ancora="m", nome="alerta:texto")
+    d.fonte_dado(f"Falha provocada à mão na ESP simulada, 15/12/2026: ventoinhas desligadas, Peltier a 80{NB}%. Um episódio; alerta em cerca de 3,5{NB}min.")
+
+
+def plataforma(d: Deck) -> None:
+    d.novo(
+        [("A plataforma inteira ", False), ("sobe com um comando", True), (" e se opera pelo navegador", False)],
+        "A implementação é reprodutível: um docker compose sobe Mosquitto, IoT Agent, Orion, Cygnus, MySQL, Grafana, "
+        "o nosso serviço do gêmeo e uma ESP simulada, que publica no lugar da placa. Na partida o gêmeo provisiona "
+        "sozinho os sete dispositivos, a entidade de configuração e a subscrição do histórico. O vídeo, sem áudio, "
+        "mostra a plataforma em uso; os movimentos são de um roteiro automático. " + FALA_VIDEO + " "
+        "O setpoint da página é o limite de baixo da faixa de dia. Com a placa de verdade o caminho é gravar o "
+        "firmware nas duas ESP32 e rodar a ponte serial; isso não aparece nesta gravação. Junto com o vídeo da "
+        "bancada, esta é a nossa demonstração. O que o Grafana mostra no fim merece um slide.",
+    )
+    x, y, w, h = d.video(VIDEO_PLATAFORMA, POSTER_PLATAFORMA, ESQ, 1.55, 7.75)
+    px = ESQ + w + 0.38
+    pw = DIR - px
+    d.texto(px, 1.55, pw, 0.35, "O que a gravação mostra", 16, COBALTO, negrito=True, nome="passos:titulo")
+    yy = 2.05
+    for i, (titulo, sub) in enumerate(PASSOS_VIDEO, start=1):
+        d.selo(px + 0.17, yy + 0.18, i, diametro=0.34, tamanho=12.5)
+        d.texto(px + 0.5, yy, pw - 0.5, 0.32, titulo, 15, COBALTO, negrito=True, nome=f"etapa:{i}")
+        linhas = linhas_de(sub, 13, pw - 0.5)
+        d.texto(px + 0.5, yy + 0.31, pw - 0.5, 0.7, sub, 13, TINTA, nome=f"etapa:{i}:sub")
+        yy += 0.45 + linhas * 0.255 + 0.1
+    d.retangulo(ESQ, y + h + 0.1, LARG, 0.42, COBALTO, nome="comando")
+    d.texto(ESQ + 0.2, y + h + 0.1, LARG - 0.4, 0.42, [[
+        ("docker compose --profile simulado up -d --build", {"negrito": True, "fonte": MONO}),
+        ("     sobe a pilha inteira, com a ESP simulada no lugar da placa", {}),
+    ]], 13, BRANCO, ancora="m", nome="comando:texto")
+    d.fonte_dado(f"Gravação de tela sem áudio ({DURACAO_VIDEO}{NB}s), pilha local com a ESP simulada, 15/12/2026; roteiro automático. Clique para tocar.")
+
+
+def grafana(d: Deck) -> None:
+    d.novo(
+        [("Todo o histórico fica no MySQL e ", False), ("aparece no Grafana", True)],
+        FALA_GRAFANA,
+    )
+    x, y, w, h = d.imagem(GRAFANA_IMAGEM, ESQ, 1.55, LARG, GRAFANA_ALTO, nome="imagem:tela-grafana", alinha="l")
+    for i, (mx, my) in enumerate(GRAFANA_MARCAS, start=1):
+        d.selo(x + mx * w, y + my * h, i, diametro=0.34, tamanho=12.5)
+    largura = (LARG - (len(GRAFANA_CHAMADAS) - 1) * 0.3) / len(GRAFANA_CHAMADAS)
+    for i, (titulo, sub) in enumerate(GRAFANA_CHAMADAS, start=1):
+        cx = ESQ + (i - 1) * (largura + 0.3)
+        d.selo(cx + 0.17, y + h + 0.34, i, diametro=0.34, tamanho=12.5)
+        d.texto(cx + 0.48, y + h + 0.16, largura - 0.5, 0.32, titulo, 15, COBALTO, negrito=True, nome=f"etapa:{i}")
+        d.texto(cx + 0.48, y + h + 0.48, largura - 0.5, 0.52, sub, 13, TINTA, nome=f"etapa:{i}:sub")
+    d.fonte_dado(GRAFANA_FONTE)
+
+
+def seguranca(d: Deck) -> None:
+    d.novo(
+        [("Nada entra da internet no laboratório, e ", False), ("o firmware limita Peltier e bomba", True)],
+        "Segurança. O risco mais sério é alguém publicar comandos no broker da nuvem. A defesa é usuário, senha e TLS "
+        "no HiveMQ, só dois tópicos atravessando a ponte e uma lista de comandos aceitos no nosso serviço. As senhas "
+        "ficam fora do repositório, e esse é o único teste já feito. Se a plataforma cair com o Peltier ligado, o "
+        "firmware desliga em dois minutos sem comando ou acima de 45 graus; esse corte por temperatura depende do "
+        "DHT22 interno, que ainda não está na caixa. A bomba roda no máximo dez segundos por comando. Se a internet "
+        "cair, o controle continua local. O PC só abre conexão de saída. E um ponto em aberto, que não está no nosso "
+        "modelo de ameaças: quem está na rede do laboratório alcança o Mosquitto e o Orion locais, que não pedem "
+        "senha. Quatro testes estão por fazer. Com a plataforma apresentada, vamos ao experimento.",
+    )
+    dados = [
+        ("Comando indevido pelo broker da nuvem", "Usuário, senha e TLS no HiveMQ Cloud; só dois tópicos na ponte; lista de comandos aceitos", "a fazer", TINTA),
+        ("Senha vazada no repositório", "Segredos do firmware e da nuvem ficam fora do git", "feito", VERDE),
+        ("Plataforma cai com o Peltier ligado", f"O firmware desliga após 2{NB}min sem comando ou acima de 45{NB}°C (precisa do DHT22 interno)", "a fazer", TINTA),
+        ("Bomba presa ligada", f"No máximo 10{NB}s de bomba por comando, no firmware", "a fazer", TINTA),
+        ("Internet cai", "O controle continua local; só o acesso remoto para", "a fazer", TINTA),
+        ("PC exposto na internet", "Nenhuma porta aberta para fora: só conexão de saída, com TLS", "sem teste previsto", CINZA_ESCURO),
+        ("Comando vindo da rede do laboratório", "Em aberto: o Mosquitto e o Orion locais não pedem senha", "em aberto", ALERTA),
+    ]
+    linhas = []
+    for i, (ameaca, defesa, teste, tinta) in enumerate(dados):
+        fundo = GELO if i % 2 == 0 else BRANCO
+        linhas.append((fundo, [[(ameaca, TINTA, True, 14)], [(defesa, TINTA, False, 14)], [(teste, tinta, True, 14)]]))
+    tabela(d, ["Ameaça", "Defesa", "Teste"], linhas, [3.5, 6.6, LARG - 10.1], alto_cabeca=0.46, alto_linha=0.62,
+           nome="tabela:ameacas")
+    d.fonte_dado("Um dos cinco testes previstos foi feito; quatro estão por fazer. Fonte: docs/modelo-ameacas.md; a última linha vem do docker-compose.")
+
+
+def experimento(d: Deck) -> None:
+    d.novo(
+        [("Simulamos ", False), ("3 dias com o clima real de São Bernardo", True), (" em duas estratégias", False)],
+        "Enquanto os sensores não estão na caixa, simulamos três dias com o clima real de São Bernardo do Campo, de "
+        "12 a 14 de dezembro. Para o gêmeo não ser uma cópia perfeita, a planta simulada tem parâmetros diferentes "
+        "dos do modelo e ruído nos sensores. Injetamos duas falhas à noite, com o aquecimento em uso, uma vez cada. "
+        "As duas estratégias rodam sobre o mesmo clima e as mesmas falhas. A linha de base não tem controle térmico "
+        "e rega por horário. A nossa liga o Peltier por histerese sobre a medida, rega por limiar e usa o resíduo do "
+        "gêmeo para o alerta. Tratamos cada dia como uma repetição, então n é três; mas são três dias seguidos de "
+        "uma mesma rodada, com um clima e uma semente de ruído. Primeiro resultado: a temperatura.",
+    )
+    d.texto(ESQ, 1.55, LARG, 0.32, "O mesmo clima e as mesmas falhas para as duas", 15, COBALTO, negrito=True, nome="comum:titulo")
+    comuns = [
+        ("Clima real", "São Bernardo do Campo, de 12 a 14/12/2026, hora a hora\nFonte: Open-Meteo"),
+        ("Planta diferente do gêmeo", f"constante de tempo de 700{NB}s contra 600{NB}s do modelo, e ruído de 0,15{NB}°C nos sensores"),
+        ("Duas falhas, uma vez cada", f"à noite: tampa aberta por 20{NB}min e ventoinha parada por 40{NB}min"),
+    ]
+    largura, vao = 3.95, 0.28
+    for i, (titulo, corpo) in enumerate(comuns):
+        x = ESQ + i * (largura + vao)
+        d.retangulo(x, 1.95, largura, 1.42, GELO, nome=f"cartao:{i + 1}")
+        d.texto(x + 0.22, 2.04, largura - 0.44, 0.3, titulo, 15, COBALTO, negrito=True, nome=f"cartao:{i + 1}:titulo")
+        d.texto(x + 0.22, 2.42, largura - 0.44, 0.9, corpo, 13.5, TINTA, nome=f"cartao:{i + 1}:corpo")
+    meio = LARG / 2 - 0.14
+    blocos = [
+        (ESQ, "Linha de base", LARANJA, ["Sem controle térmico", f"Luz das 6 às 18{NB}h",
+                                         f"Rega por horário: às 7 e às 17{NB}h, 250{NB}mL"]),
+        (ESQ + meio + 0.28, "Gêmeo + rotina", COBALTO,
+         [f"Peltier por histerese: 24 a 27{NB}°C das 6 às 20{NB}h, 20 a 23{NB}°C à noite",
+          f"Rega quando o solo cai de 40{NB}%: 250{NB}mL, no máximo uma a cada 30{NB}min",
+          "Alerta pelo resíduo do gêmeo"]),
+    ]
+    for x, titulo, acento, itens in blocos:
+        d.retangulo(x, 3.6, meio, 2.7, None, borda=acento, espessura=1.5, nome=f"comparacao:{titulo}")
+        d.retangulo(x, 3.6, meio, 0.5, acento, nome=f"comparacao:{titulo}:faixa")
+        d.texto(x + 0.22, 3.6, meio - 0.44, 0.5, titulo, 16, BRANCO, negrito=True, ancora="m", nome=f"comparacao:{titulo}:titulo")
+        y = 4.27
+        for item in itens:
+            d.retangulo(x + 0.24, y + 0.11, 0.1, 0.1, acento, nome="marcador")
+            linhas = linhas_de(item, 15, meio - 0.75)
+            d.texto(x + 0.5, y, meio - 0.75, 0.65, item, 15, TINTA, nome="item")
+            y += 0.14 + linhas * 0.31
+    d.fonte_dado("n = 3: três dias seguidos de uma rodada, com um clima e uma semente de ruído. Gerado por simulacao/simular.py.")
+
+
+def painel_numeros(d: Deck, itens, x=9.1, y=1.55, passo=1.62):
+    for i, (valor, legenda, tinta) in enumerate(itens, start=1):
+        d.numero_grande(x, y, DIR - x, valor, legenda, tinta, tamanho=36, tam_legenda=13, alto_legenda=0.85,
+                        nome=f"numero:{i}")
+        y += passo
+
+
+def resultado_temperatura(d: Deck) -> None:
+    d.novo(
+        [("Na simulação, a caixa ficou na faixa ", False), (f"77{NB}% do tempo, contra 41{NB}%", True), (" da rotina por horário", False)],
+        "A faixa azul clara é o alvo, mais alta de dia e mais baixa à noite. A linha laranja é a linha de base, que "
+        "acompanha o clima de fora. A linha azul escura é a caixa com gêmeo e rotina. Na média dos três dias, 77 por "
+        "cento do tempo na faixa contra 41. Nos dois primeiros dias a diferença passa de 46 pontos; no dia 14 cai "
+        "para 7, porque a tarde chegou a 31 graus lá fora e o Peltier no relé só aquece. É a nossa principal "
+        "limitação e explica o desvio padrão grande. E uma leitura honesta: esse ganho vem do controle pela medida, "
+        "a histerese, comparado com uma linha de base que não aquece. O modelo do gêmeo não entra nessa conta; ele "
+        "entra no alerta de falha. O segundo resultado é o solo.",
+    )
+    d.imagem(IMG / "fig-temperatura.png", ESQ, 1.55, 8.3, 4.55, borda=None, nome="figura:temperatura", alinha="l")
+    painel_numeros(d, [
+        (f"77{NB}%", "do tempo na faixa com gêmeo + rotina (77,3 ± 20,9)", COBALTO),
+        (f"41{NB}%", "com a linha de base (40,6 ± 7,0)", LARANJA),
+    ], passo=1.2)
+    x = 9.1
+    d.retangulo(x, 3.95, DIR - x, 1.42, GELO, nome="por-dia")
+    d.texto(x + 0.16, 4.02, DIR - x - 0.32, 1.3, [
+        [("Por dia: gêmeo × base", {"negrito": True, "tinta": COBALTO})],
+        f"12/12: 89,8{NB}% × 32,8{NB}%",
+        f"13/12: 89,0{NB}% × 42,5{NB}%",
+        f"14/12: 53,2{NB}% × 46,4{NB}%",
+    ], 14, TINTA, apos=1, nome="por-dia:texto")
+    d.texto(x, 5.47, DIR - x, 0.8, "O ganho vem do controle pela medida (histerese). O modelo do gêmeo entra no alerta de falha.",
+            12.5, TINTA, nome="leitura")
+    d.fonte_dado("Simulação de 12 a 14/12/2026; média ± desvio padrão entre os 3 dias de uma rodada. Fonte: simulacao/resultados/metricas.md.")
+
+
+def resultado_solo(d: Deck) -> None:
+    d.novo(
+        [("Na simulação, ", False), (f"o solo não secou; na rotina, secou 23{NB}% do tempo", True), (". Custou mais água e energia", False)],
+        "A rega por limiar manteve a umidade sempre acima de 35 por cento, que é o que chamamos de solo seco. A linha "
+        "de base, que rega às sete e às dezessete horas, passou em média 23 por cento do tempo com o solo seco, e "
+        "mais da metade do dia 14, o dia quente. Isso tem custo, e ele é parte do resultado: 83 por cento mais água, "
+        "2750 mililitros contra 1500 em três dias, e quase cinco vezes a energia, 690 watts-hora contra 144, pela "
+        "nossa conta quase toda do Peltier. A energia é estimada na simulação, não medida. O relé também trabalhou: "
+        "416 trocas em três dias. Falta o terceiro resultado, que é o que só o gêmeo faz: as falhas.",
+    )
+    d.imagem(IMG / "fig-solo.png", ESQ, 1.55, 8.3, 4.55, borda=None, nome="figura:solo", alinha="l")
+    painel_numeros(d, [
+        (f"0{NB}%", f"do tempo com o solo abaixo de 35{NB}%; na linha de base, 22,9 ± 27,9{NB}%", COBALTO),
+        (f"+83{NB}%", f"de água: 2750{NB}mL em 11 regas, contra 1500{NB}mL em 6", ALERTA),
+        ("4,8×", f"a energia: 690{NB}Wh contra 144{NB}Wh, estimada na simulação", ALERTA),
+    ], passo=1.55)
+    d.fonte_dado("Simulação de 12 a 14/12/2026; média ± desvio padrão entre os 3 dias; água e energia são totais dos 3 dias. Fonte: metricas.md.")
+
+
+def resultado_falhas(d: Deck) -> None:
+    d.novo(
+        [("Na simulação, o gêmeo acusou ", False), ("as duas falhas em 4 e 8 minutos", True), (", sem alarme falso", False)],
+        "A rotina por horário não percebe falha nenhuma: ela não olha sensor. Aqui está o que o modelo do gêmeo "
+        "acrescenta. O gráfico é o resíduo, a medida menos a previsão, nos três dias. Sem falha ele fica perto de "
+        "zero: o erro do gêmeo foi de 0,43 grau, e o limiar de alerta, 1,2 grau, é cerca de três vezes isso. As "
+        "faixas vermelhas são as duas falhas injetadas. Com a tampa aberta, o alerta saiu em quatro minutos. Com a "
+        "ventoinha parada, em oito; demora mais porque a histerese compensa parte da perda, deixando o Peltier ligado "
+        "por mais tempo. Cada falha aconteceu uma vez só, então esses tempos são uma medida, não uma média. E fora "
+        "das falhas não houve nenhum minuto de alerta. Para fechar, o que isso tudo sustenta e o que falta.",
+    )
+    d.imagem(IMG / "fig-residuo.png", ESQ, 1.55, 8.3, 4.55, borda=None, nome="figura:residuo", alinha="l")
+    painel_numeros(d, [
+        (f"4{NB}min", "da tampa aberta até o alerta (um evento)", COBALTO),
+        (f"8{NB}min", "da ventoinha parada até o alerta (um evento); a histerese compensa parte da perda", COBALTO),
+        ("0", "minutos de alerta fora das falhas e do fim delas", COBALTO),
+    ], passo=1.55)
+    d.fonte_dado(f"Uma ocorrência de cada falha, sem repetição. RMSE fora das falhas: 0,43 ± 0,08{NB}°C (3 dias); o limiar de 1,2{NB}°C é cerca de 3 vezes isso.")
+
+
+def fecho(d: Deck) -> None:
+    d.novo(
+        [("Na simulação, gêmeo + rotina superou a rotina por horário; ", False), ("falta repetir com os sensores na caixa", True)],
+        "Para fechar. Na simulação, a resposta à pergunta é sim: a caixa ficou mais tempo na faixa, o solo não secou "
+        "e as duas falhas foram percebidas em minutos. Os limites: são dados simulados, de três dias de uma rodada. "
+        "A linha de base não aquece, então não separamos o efeito do modelo do efeito da histerese. O ganho custou "
+        "83 por cento mais água e quase cinco vezes a energia. E o Peltier no relé só aquece. O próximo passo é pôr "
+        "os sensores na caixa e repetir: ensaio de degrau para ajustar o modelo, linha de base contra gêmeo por pelo "
+        "menos 24 horas cada, falha provocada e a latência da medida ao comando. O código, os dados e o passo a "
+        "passo estão no repositório. Obrigado; ficamos com as perguntas.",
+    )
+    largura, vao = 3.95, 0.28
+    colunas = [
+        ("O que a simulação mostrou", COBALTO, [
+            f"Temperatura na faixa 77{NB}% do tempo, contra 41{NB}%",
+            f"Solo nunca abaixo de 35{NB}%; na rotina, 23{NB}% do tempo",
+            f"Falhas acusadas em 4 e 8{NB}min, uma vez cada, sem alarme falso",
+        ]),
+        ("Limites", ALERTA, [
+            "Dados simulados: 3 dias de uma rodada, um clima",
+            "A linha de base não aquece: o efeito do modelo não foi isolado",
+            f"Custo: +83{NB}% de água e 4,8× a energia; o relé só aquece",
+        ]),
+        ("Próximos passos, com os sensores na caixa", ATLANTICO, [
+            "Ensaio de degrau para ajustar o modelo térmico",
+            f"Linha de base contra gêmeo, 24{NB}h ou mais cada",
+            "Falha provocada e latência da medida ao comando",
+        ]),
+    ]
+    for i, (titulo, acento, itens) in enumerate(colunas):
+        x = ESQ + i * (largura + vao)
+        d.retangulo(x, 1.55, largura, 4.2, GELO, nome=f"cartao:{i + 1}")
+        d.retangulo(x, 1.55, largura, 0.09, acento, nome=f"cartao:{i + 1}:acento")
+        d.texto(x + 0.25, 1.78, largura - 0.5, 0.7, titulo, 16.5, acento, negrito=True, nome=f"cartao:{i + 1}:titulo")
+        y = 2.62
+        for item in itens:
+            d.retangulo(x + 0.27, y + 0.11, 0.1, 0.1, acento, nome="marcador")
+            linhas = linhas_de(item, 16, largura - 0.8)
+            d.texto(x + 0.52, y, largura - 0.8, 1.05, item, 16, TINTA, nome="item")
+            y += 0.2 + linhas * 0.33
+        if y > 5.75:
+            d.problemas.append(f"slide {d.numero}: a coluna '{titulo}' vai até {y:.2f} pol")
+    d.retangulo(ESQ, 5.92, LARG, 0.62, COBALTO, nome="repositorio")
+    d.texto(ESQ + 0.25, 5.92, LARG - 0.5, 0.62, [[
+        ("Código, dados e como rodar:  ", {}), ("github.com/lecarnevali/iot-estufa", {"negrito": True, "fonte": MONO}),
+        ("  ·  pasta MiniEstufa", {}),
+    ]], 15, BRANCO, ancora="m", nome="repositorio:texto")
+
+
+def conferir(d: Deck) -> list[str]:
+    problemas = list(d.problemas)
+    total = len(d.prs.slides)
+    if total > 15:
+        problemas.append(f"{total} slides; o teto é 15")
+    if d.videos != 2:
+        problemas.append(f"{d.videos} vídeos embutidos; eram esperados 2")
+    fontes = set()
+    for slide in d.prs.slides:
+        for forma in slide.shapes:
+            if forma.has_text_frame:
+                for paragrafo in forma.text_frame.paragraphs:
+                    for trecho in paragrafo.runs:
+                        if trecho.font.name:
+                            fontes.add(trecho.font.name)
+    estranhas = fontes - {"Poppins", MONO, GREGO}
+    if estranhas:
+        problemas.append(f"fontes fora do padrão: {sorted(estranhas)}")
+    return problemas
+
+
+def exportar_notas(d: Deck) -> None:
+    """Grava ../notas.md: o título e a fala de cada slide, para ensaio e para os revisores do laço."""
+    linhas = ["# Notas do apresentador", "",
+              "Cada nota é cerca de um minuto de fala e termina com a ponte para o slide seguinte.",
+              "A rubrica pede que todos falem. Divisão sugerida em quatro blocos, a confirmar pelo grupo: "
+              "slides 1 a 4 (pergunta, trabalhos relacionados e bancada); 5 a 7 (arquitetura, dados e gêmeo); "
+              "8 a 10 (plataforma, Grafana e segurança); 11 a 15 (experimento, resultados e fecho).", ""]
+    for numero, slide in enumerate(d.prs.slides, start=1):
+        titulo = slide.shapes.title.text_frame.text if slide.shapes.title is not None else ""
+        linhas += [f"## Slide {numero}: {titulo}", "", slide.notes_slide.notes_text_frame.text, ""]
+    (RAIZ / "notas.md").write_text("\n".join(linhas), encoding="utf-8")
+
+
+def main() -> int:
+    d = Deck(AQUI / "FEI_TEMPLATE_2024.pptx", RODAPE)
+    capa(d)
+    pergunta(d)
+    relacionados(d)
+    bancada(d)
+    arquitetura(d)
+    modelo_de_dados(d)
+    gemeo(d)
+    plataforma(d)
+    grafana(d)
+    seguranca(d)
+    experimento(d)
+    resultado_temperatura(d)
+    resultado_solo(d)
+    resultado_falhas(d)
+    fecho(d)
+    d.salvar(SAIDA)
+    exportar_notas(d)
+    problemas = conferir(d)
+    print(f"gravado {SAIDA} · {len(d.prs.slides)} slides · {d.videos} vídeos · {SAIDA.stat().st_size / 2**20:.1f} MiB")
+    for problema in problemas:
+        print("PROBLEMA:", problema)
+    return 1 if problemas else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
