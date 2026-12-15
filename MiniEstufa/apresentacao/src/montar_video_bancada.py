@@ -22,7 +22,7 @@ IMG = AQUI.parent / "img"
 FONTE = Path.home() / "Library/Fonts/Poppins-SemiBold.ttf"
 
 TRECHOS = [
-    ("bancada-01-vista-geral.mp4", "1  A bancada: caixa, ESP32, relés, ventoinha, fita de LED e reservatório"),
+    ("bancada-01-vista-geral.mp4", "1  A bancada: caixa, ESP32, ventoinha, fita de LED e reservatório"),
     ("bancada-02-luz-acendendo.mp4", "2  A luz de cultivo acende"),
     ("bancada-03-planta-mangueira.mp4", "3  A planta e o bico da mangueira de rega"),
     ("bancada-04-interior-luz-ventoinha.mp4", "4  Por dentro: luz de cultivo, ESP32 e ventoinha"),
