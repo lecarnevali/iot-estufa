@@ -42,6 +42,8 @@
 #define SOLO_LIGADO 0      // 1 quando o sensor de solo estiver no pino
 #define LIGACAO 2          // 0 = Wi-Fi, 1 = cabo USB, 2 = ESP-NOW ate a gateway (ver cabecalho)
 #define CANAL_ESPNOW 1     // igual ao da gateway
+#define RELES 1            // 1 = placa de reles HW-316 (ativa em LOW): Peltier + ventoinhas no mesmo rele
+                           // 0 = MOSFETs (Peltier por PWM, ventoinha separada)
 #if LIGACAO == 2 && defined(ESP8266)
   #error "ESP-NOW so no ESP32: use LIGACAO 0 ou 1 no ESP8266"
 #endif
@@ -60,7 +62,11 @@ static const float T_CORTE = 45.0;
   const int SOLO_SECO = 800, SOLO_MOLHADO = 400;   // calibrar: leitura no ar e na agua
 #else                           // ESP32 DevKit
   const int P_DHT_IN = 4, P_DHT_EXT = 16, P_SOLO = 34;  // 34: ADC1, funciona com Wi-Fi ligado
+  #if RELES
+  const int P_PELTIER = 15, P_FAN = 15, P_BOMBA = 23;     // IN2 (D15) Peltier + ventoinhas, IN1 (D23) bomba
+  #else                                                   // nao usar D12 com o modulo de reles: trava o boot
   const int P_PELTIER = 25, P_FAN = 26, P_BOMBA = 27;
+  #endif
   const int P_FITA = 13;                                  // dados da fita WS2812B (D13)
   const int ADC_MAX = 4095;
   const int P_LED = 2, LED_ON = HIGH;                    // LED azul da DevKit
@@ -81,19 +87,31 @@ bool fan = false;
 uint32_t bombaAte = 0;
 int cor[3] = {0, 0, 0};
 
+// Liga/desliga uma saida digital; com reles HW-316 a logica e invertida (LOW liga)
+void saida(int pino, bool on) { digitalWrite(pino, (on ^ (bool)RELES) ? HIGH : LOW); }
+
 void pwm(int pino, int porcento) {          // 0..100 % -> 0..255
   analogWrite(pino, map(constrain(porcento, 0, 100), 0, 100, 0, 255));
 }
 
 void aplicarPeltier(int u) {
   peltier = constrain(u, -100, 100);
+#if RELES
+  digitalWrite(P_PELTIER, peltier != 0 ? LOW : HIGH);   // rele: liga/desliga, sem PWM
+#else
   pwm(P_PELTIER, abs(peltier) * PELTIER_MAX / 100);
+#endif
   if (peltier != 0) aplicarFan(true);       // nunca Peltier sem ventoinha
 }
 
 void aplicarFan(bool ligado) {
+#if RELES
+  fan = peltier != 0;          // mesmo rele do Peltier: ventoinha acompanha
+  (void)ligado;
+#else
   fan = ligado || peltier != 0;
   digitalWrite(P_FAN, fan ? HIGH : LOW);
+#endif
 }
 
 void aplicarCor(int r, int g, int b) {
@@ -227,8 +245,8 @@ void aoReceber(char *topico, byte *payload, unsigned int tam) {
     if (valorDe(msg, "on", v)) { aplicarFan(true); nome = "on"; res = "OK ON"; }
     else if (valorDe(msg, "off", v)) { aplicarFan(false); nome = "off"; res = fan ? "OK ON - Peltier ligado" : "OK OFF"; }
   } else if (!strcmp(dev, "bomba")) {
-    if (valorDe(msg, "regar", v)) { float s = constrain(v.toFloat(), 0, 10); bombaAte = millis() + s * 1000; digitalWrite(P_BOMBA, HIGH); nome = "regar"; res = "OK regando " + String(s, 0) + " s"; }
-    else if (valorDe(msg, "off", v)) { bombaAte = millis(); digitalWrite(P_BOMBA, LOW); nome = "off"; res = "OK desligada"; }
+    if (valorDe(msg, "regar", v)) { float s = constrain(v.toFloat(), 0, 10); bombaAte = millis() + s * 1000; saida(P_BOMBA, true); nome = "regar"; res = "OK regando " + String(s, 0) + " s"; }
+    else if (valorDe(msg, "off", v)) { bombaAte = millis(); saida(P_BOMBA, false); nome = "off"; res = "OK desligada"; }
   } else {
     if (valorDe(msg, "cor", v)) { int r = 0, g = 0, b = 0; sscanf(v.c_str(), "%d,%d,%d", &r, &g, &b); aplicarCor(r, g, b); nome = "cor"; res = "OK " + v; }
     else if (valorDe(msg, "off", v)) { aplicarCor(0, 0, 0); nome = "off"; res = "OK apagado"; }
@@ -289,7 +307,7 @@ void setup() {
   Serial.println("LED da placa: 1 piscada longa = enviou medidas, 3 rapidas = recebeu comando");
   pinMode(P_LED, OUTPUT);
   digitalWrite(P_LED, !LED_ON);
-  for (int p : {P_PELTIER, P_FAN, P_BOMBA}) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
+  for (int p : {P_PELTIER, P_FAN, P_BOMBA}) { saida(p, false); pinMode(p, OUTPUT); }
 #if defined(ESP8266)
   analogWriteRange(255);
   analogWriteFreq(1000);
@@ -354,7 +372,7 @@ void loop() {
 
   // seguranca local
   if (peltier != 0 && millis() - ultCmdPeltier > TIMEOUT_PELTIER_MS) { aplicarPeltier(0); publicarEstado("peltier"); }
-  if (!bombaLigada()) digitalWrite(P_BOMBA, LOW);
+  if (!bombaLigada()) saida(P_BOMBA, false);
   if (bombaLigada() != bombaAntes) { bombaAntes = bombaLigada(); publicarEstado("bomba"); }
 
   if (conectado() && millis() - ultMedida >= INTERVALO_MS) {

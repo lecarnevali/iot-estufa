@@ -24,7 +24,7 @@ MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
 GEMEO = os.environ.get("GEMEO", "http://gemeo:5000")
 PERIODO = float(os.environ.get("PERIODO", "10"))
 T_ESTADO, T_CMD = "miniestufa/remoto/estado", "miniestufa/remoto/cmd"
-CONFIG = {"setpoint", "controlMode", "peltierMode", "soilMin", "irrigationSeconds",
+CONFIG = {"setpoint", "setpointNight", "dayStart", "nightStart", "preDawn", "preDawnColor", "controlMode", "peltierMode", "soilMin", "irrigationSeconds",
           "irrigationInterval", "lightColor", "lightOn", "lightOff"}
 historico = deque(maxlen=int(os.environ.get("HISTORICO", "240")))   # 1 ponto/min: 4 h
 ult_hist = 0.0

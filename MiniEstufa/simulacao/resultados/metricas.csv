@@ -1,0 +1,7 @@
+estrategia,dia,na_faixa_pct,desvio_medio_C,solo_abaixo_35_pct,solo_min_pct,peltier_on_h,rmse_gemeo_C
+linha_de_base,2026-12-12,32.778,1.009,0.0,35.9,0.0,nan
+linha_de_base,2026-12-13,42.5,0.694,14.653,26.5,0.0,nan
+linha_de_base,2026-12-14,46.389,1.7,53.958,18.8,0.0,nan
+gemeo,2026-12-12,89.792,0.068,0.0,40.0,4.55,0.52
+gemeo,2026-12-13,88.958,0.114,0.0,40.2,3.05,0.413
+gemeo,2026-12-14,53.194,1.58,0.0,39.7,0.483,0.36

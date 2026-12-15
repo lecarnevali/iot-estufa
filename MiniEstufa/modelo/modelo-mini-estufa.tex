@@ -3,58 +3,72 @@
 \usepackage[T1]{fontenc}
 \usepackage[brazil]{babel}
 \usepackage[margin=2cm]{geometry}
-\usepackage{lmodern,booktabs,tabularx,array,amsmath,xcolor,hyperref,enumitem}
+\usepackage{lmodern,booktabs,tabularx,array,amsmath,xcolor,graphicx,float,enumitem}
+\usepackage[hidelinks]{hyperref}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
 \setlist{nosep}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \renewcommand{\arraystretch}{1.15}
+\graphicspath{{../simulacao/resultados/}}
 
-\title{Mini estufa com Peltier e gêmeo digital\\\large PEL220 -- Internet das Coisas e Gêmeos Digitais -- modelo do sistema (versão para discussão)}
-\author{Lucas Mateus de Moraes e grupo}
-\date{11 de dezembro de 2026}
+\title{Mini estufa com Peltier e gêmeo digital\\\large PEL220 -- Internet das Coisas e Gêmeos Digitais\\documentação do projeto: hardware, arquitetura, modelo de dados, gêmeo, controle e simulação}
+\author{Guilherme, Leandro, Luís Carlos e Lucas Mateus de Moraes}
+\date{15 de dezembro de 2026}
 
 \begin{document}
 \sloppy
 \maketitle
+\tableofcontents
 
 \section{O que é}
-Uma caixa pequena com uma planta (feijão no algodão ou mini tomate na terra), aquecida ou resfriada por uma pastilha Peltier presa num corte da parede. Uma ESP32 lê os sensores e aciona os atuadores (o mesmo firmware roda numa ESP8266, usada nos testes em casa). Os dados passam pela plataforma FIWARE das aulas, ficam guardados no MySQL e aparecem no Grafana. Um serviço nosso, o \emph{gêmeo}, roda um modelo térmico da caixa, compara a temperatura prevista com a medida e decide os atuadores (Peltier por lógica fuzzy, ventoinhas, bomba e luz).
+Uma caixa pequena com uma planta (feijão no algodão ou mini tomate na terra), aquecida por uma pastilha Peltier presa num corte da parede. Uma ESP32 lê dois DHT22 (dentro e fora da caixa) e um sensor de umidade do solo, e aciona por relés o Peltier com as ventoinhas e a bomba d'água; uma fita de LEDs dá a luz de cultivo. Os dados passam pela plataforma FIWARE das aulas, ficam guardados no MySQL e aparecem no Grafana. Um serviço nosso, o \emph{gêmeo}, roda um modelo térmico da caixa, compara a temperatura prevista com a medida e decide os atuadores pela rotina da Seção~\ref{sec:rotina}. De fora do laboratório, uma página web acompanha e comanda a estufa por um broker MQTT na nuvem.
+
+\textbf{Pergunta do projeto.} Um gêmeo digital alimentado pelo FIWARE mantém a caixa na faixa de temperatura e o solo úmido, e percebe falhas físicas, melhor do que uma rotina fixa por horário?
 
 O foco é o gêmeo digital e o experimento de controle, não o resultado do cultivo.
 
-\section{Hardware e ligações}
-Tudo de 12~V vem da fonte de bancada e é chaveado por MOSFET com o GND comum ao da ESP. Cargas com motor (ventoinhas e bomba) levam diodo em antiparalelo.
+\section{Hardware e ligações}\label{sec:hw}
+O 12~V vem de uma fonte; a ESP32 fica na mesma fonte (por um regulador 5~V) ou na USB. Os relés são de uma placa HW-316 de 4 canais, ativa em nível baixo (IN em 0~V liga o relé). O VCC da placa de relés vai no VIN (5~V), não no 3V3.
 
-\begin{table}[h]\centering\small
-\begin{tabularx}{\textwidth}{lLcc}
+\begin{table}[H]\centering\small
+\caption{Componentes e pinos (ESP32 DevKit, firmware \texttt{firmware/mini\_estufa}, \texttt{RELES 1}).}
+\begin{tabularx}{\textwidth}{lLl}
 \toprule
-Componente & Função & ESP8266 & ESP32 \\
+Componente & Função & Pino \\
 \midrule
-DHT22 interno & temperatura e umidade do ar dentro da caixa & D5 & 4 \\
-DHT22 externo & temperatura e umidade fora (entrada do modelo) & D6 & 16 \\
-Sensor de solo capacitivo v1.2 & umidade do substrato (ou do algodão) & A0 & 34 \\
-Peltier TEC1-12706 + MOSFET & aquece ou resfria; PWM limitado a 40\,\%; sentido trocado à mão nos fios & D1 & 25 \\
-2 ventoinhas 12~V + MOSFET & circulam o ar nos dissipadores dos dois lados da pastilha & D2 & 26 \\
-Bomba 12~V + MOSFET & leva água do reservatório à planta & D7 & 27 \\
-Fita LED WS2812B 5~V (30 LEDs) & luz de cultivo, cor ajustável; alimentada no VIN & D8 (dados) & 13 \\
+DHT22 interno & temperatura e umidade do ar dentro da caixa & 4 \\
+DHT22 externo & temperatura e umidade fora (entrada do modelo do gêmeo) & 16 \\
+Sensor de solo capacitivo v1.2 & umidade do substrato; ADC1 (funciona com o rádio ligado) & 34 \\
+Relé 1 (HW-316, IN1) + bomba 12~V & leva água do reservatório à planta; dose de $\approx$250~mL & 23 \\
+Relé 2 (HW-316, IN2) + Peltier TEC1-12706 + 2 ventoinhas 12~V & aquece; as ventoinhas dos dois dissipadores ligam junto & 15 \\
+Fita LED WS2812B 5~V, 30 LEDs & luz de cultivo, cor ajustável (vermelho + azul) & 13 (dados) \\
+Relés 3 e 4 & livres & -- \\
+ESP32 gateway & no USB do PC servidor; ponte ESP-NOW $\leftrightarrow$ serial & USB \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\noindent Segurança no firmware: o Peltier desliga se ficar 2~min sem comando da plataforma ou se o ar interno passar de 45\,°C; as ventoinhas ligam sempre que o Peltier está ligado; a bomba roda no máximo 10~s por comando.
+\noindent Cuidados aprendidos na montagem:
+\begin{itemize}
+\item \textbf{Não usar o pino 12 com a placa de relés.} A entrada do módulo puxa o pino para 5~V; o ESP32 lê o pino 12 em nível alto na partida, alimenta a flash com 1,8~V e não inicia (\texttt{invalid header: 0xffffffff}). O pino 15 em nível alto é o normal, então serve.
+\item Fita WS2812B: o fio de dados entra no lado \textbf{DIN} (a seta impressa aponta para longe dele). 30 LEDs em branco puxam até 1,8~A.
+\item Peltier no relé: $\approx$5--6~A em 12~V. +12~V no COM, carga no NO, fios grossos.
+\end{itemize}
 
-\section{Arquitetura}
-\begin{center}
+\noindent Segurança no firmware: o Peltier desliga se ficar 2~min sem comando da plataforma ou se o ar interno passar de 45~°C; as ventoinhas estão no mesmo relé do Peltier; a bomba roda no máximo 10~s por comando.
+
+\section{Arquitetura}\label{sec:arq}
+\begin{figure}[H]\centering
 \begin{tikzpicture}[node distance=9mm and 12mm, every node/.style={font=\small},
   b/.style={draw, rounded corners, align=center, minimum height=9mm, fill=white},
   a/.style={-{Stealth}, thick}, a2/.style={{Stealth}-{Stealth}, thick}]
 \node[b, fill=orange!8] (esp) {ESP32 gateway\\USB + ponte serial};
-\node[b, above=of esp, fill=orange!15] (cx) {ESP32 da caixa\\sensores e MOSFETs};
+\node[b, above=of esp, fill=orange!15] (cx) {ESP32 da caixa\\sensores e relés};
 \node[b, right=of esp] (mq) {Mosquitto\\MQTT 1883};
 \node[b, right=of mq] (ia) {IoT Agent JSON\\4041};
 \node[b, right=of ia, fill=blue!10] (or) {Orion\\NGSI v2, 1026};
-\node[b, below=of or, fill=green!12] (ge) {gêmeo (nosso)\\modelo + fuzzy\\página 5000};
+\node[b, below=of or, fill=green!12] (ge) {gêmeo (nosso)\\modelo + rotina\\página 5000};
 \node[b, below=of ia] (cy) {Cygnus};
 \node[b, below=of mq] (my) {MySQL};
 \node[b, below=of esp] (gr) {Grafana\\3000};
@@ -75,18 +89,41 @@ Fita LED WS2812B 5~V (30 LEDs) & luz de cultivo, cor ajustável; alimentada no V
 \draw[a] (po) -- (or);
 \draw[-, thin, gray] (mo) -- (or); \draw[-, thin, gray] (mo) -- (ia);
 \end{tikzpicture}
-\end{center}
-Setas duplas: medidas sobem (ESP $\to$ Orion) e comandos descem (Orion $\to$ ESP) pelo mesmo caminho. A ESP32 da caixa fica na fonte, sem Wi-Fi, e fala por ESP-NOW com uma segunda ESP32 ligada no USB do PC servidor; um programa no PC repassa as linhas da serial para o Mosquitto e de volta. O Orion notifica o Cygnus, que grava no MySQL; o Grafana lê do MySQL.
+\caption{Arquitetura. Setas duplas: medidas sobem e comandos descem pelo mesmo caminho.}\label{fig:arq}
+\end{figure}
 
-Acesso remoto: um serviço nosso (\emph{remoto}) publica a cada 10~s um resumo do estado e escuta pedidos de ajuste e comando; o Mosquitto faz ponte só desses dois tópicos com um broker na nuvem (HiveMQ Cloud, TLS). Uma página web aberta em casa assina o estado e publica os pedidos, que passam pelo gêmeo e pelo Orion e entram no histórico como qualquer comando. O PC do laboratório só abre conexão de saída; se a internet cair, o controle continua local e só o acesso remoto para.
+A ESP32 da caixa fica na fonte, sem Wi-Fi, e fala por ESP-NOW com uma segunda ESP32 ligada no USB do PC servidor; um programa no PC (\texttt{ponte\_serial.py}) repassa as linhas da serial para o Mosquitto e de volta. Assim a estufa não depende da rede Wi-Fi da FEI, que isola os aparelhos entre si. O IoT Agent traduz MQTT em entidades NGSI no Orion; o Orion notifica o Cygnus, que grava no MySQL; o Grafana lê do MySQL. O gêmeo lê o Orion a cada 10~s e escreve os comandos no Orion, que os entrega à ESP pelo IoT Agent.
 
-Tudo roda em contêineres (\texttt{projeto/plataforma/docker-compose.yml}), no Windows com Docker Desktop ou no Linux do laboratório, sem mudança. Para testar sem placa existe a \emph{ESP simulada}, um contêiner que fala nos mesmos tópicos do firmware.
+\textbf{Acesso remoto.} O serviço \emph{remoto} publica a cada 10~s um resumo do estado e escuta pedidos de ajuste e comando; o Mosquitto faz ponte (\emph{bridge}) só desses dois tópicos com um broker na nuvem (HiveMQ Cloud, TLS na porta 8883). Uma página web aberta em casa ou no celular assina o estado e publica os pedidos, que passam pelo gêmeo e pelo Orion e entram no histórico como qualquer comando. O PC do laboratório só abre conexão de saída; se a internet cair, o controle continua local e só o acesso remoto para.
 
-\section{Modelo de dados (NGSI v2)}
+\begin{table}[H]\centering\small
+\caption{Software e ferramentas.}
+\begin{tabularx}{\textwidth}{llL}
+\toprule
+Ferramenta & Versão & Papel no projeto \\
+\midrule
+Arduino IDE / arduino-cli & core ESP32 3.3 & firmware da caixa e da gateway (bibliotecas PubSubClient, DHT, Adafruit NeoPixel) \\
+ESP-NOW & -- & rádio entre as duas ESP32, sem roteador \\
+Python + pyserial + paho-mqtt & 3.12 / 2.1 & ponte serial $\leftrightarrow$ MQTT no PC; serviço remoto; ESP simulada \\
+Docker + Compose & 29 / v2 & sobe toda a plataforma com um comando (\texttt{plataforma/docker-compose.yml}), no Windows ou no Linux \\
+Eclipse Mosquitto & 2.0.18 & broker MQTT local e ponte com a nuvem \\
+FIWARE IoT Agent JSON & 3.7.0 & dispositivos MQTT $\to$ entidades NGSI; comandos de volta \\
+FIWARE Orion + MongoDB & 4.1.0 / 6.0 & estado atual (contexto) dos sensores, atuadores e da configuração \\
+FIWARE Cygnus + MySQL & 3.11.0 / 8.0 & histórico: uma tabela por entidade \\
+Grafana & 10.4.0 & painel com temperaturas, gêmeo, resíduo, atuadores e solo \\
+Serviço \emph{gêmeo} (Python) & -- & provisiona tudo, roda o modelo, a rotina de controle e a página \texttt{:5000} \\
+Postman & -- & coleção para ver o estado e mudar a configuração pela API do Orion \\
+HiveMQ Cloud (plano grátis) & -- & broker na nuvem para o acesso remoto \\
+GitHub & -- & repositório \texttt{lecarnevali/iot-estufa}, pasta \texttt{MiniEstufa/} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Modelo de dados (NGSI v2)}\label{sec:dados}
 Tenant: \texttt{fiware-service: fei}, \texttt{fiware-servicepath: /miniestufa}, chave do IoT Agent \texttt{miniestufa}. Cada sensor ou atuador é um dispositivo do IoT Agent e uma entidade no Orion, ligada à caixa por \texttt{refGreenhouse}, como na estufa simulada da Aula~8.
 
-\subsection{Entidades dos dispositivos}
-\begin{table}[h]\centering\small
+\begin{table}[H]\centering\small
+\caption{Entidades dos dispositivos (todos os \texttt{id} começam com \texttt{urn:ngsi-ld:}; estáticos comuns: \texttt{refGreenhouse} e \texttt{deviceModel}).}
 \begin{tabularx}{\textwidth}{llLl}
 \toprule
 \texttt{device\_id} & Entidade (\texttt{id} / \texttt{type}) & Atributos (\texttt{object\_id} $\to$ nome, unidade) & Comandos \\
@@ -94,66 +131,141 @@ Tenant: \texttt{fiware-service: fei}, \texttt{fiware-servicepath: /miniestufa}, 
 dhtin & \texttt{AirSensor:001} / AirSensor & t $\to$ temperature (°C), h $\to$ humidity (\%); location = interno & -- \\
 dhtext & \texttt{AirSensor:002} / AirSensor & idem; location = externo & -- \\
 solo & \texttt{SoilSensor:001} / SoilSensor & m $\to$ soilMoisture (\%), a $\to$ adc (leitura bruta) & -- \\
-peltier & \texttt{Peltier:001} / Peltier & p $\to$ effort (\%, $-100$ a $100$; sinal = aquecer/resfriar) & pwm, off \\
+peltier & \texttt{Peltier:001} / Peltier & p $\to$ effort (\%; com relé, 0 ou 100) & pwm, off \\
 fan & \texttt{Fan:001} / Fan & s $\to$ state (ON/OFF) & on, off \\
 bomba & \texttt{Pump:001} / Pump & s $\to$ state (ON/OFF) & regar (s), off \\
 led & \texttt{GrowLight:001} / GrowLight & c $\to$ color (\texttt{"R,G,B"}) & cor, off \\
 \bottomrule
 \end{tabularx}
 \end{table}
-\noindent Todos os \texttt{id} começam com \texttt{urn:ngsi-ld:}. Estáticos comuns: \texttt{refGreenhouse} e \texttt{deviceModel}.
 
-\subsection{Tópicos MQTT}
-Medidas: \texttt{/json/miniestufa/<device\_id>/attrs}, por exemplo \texttt{\{"t": 24.1, "h": 61.0\}}.
-Comandos: \texttt{/miniestufa/<device\_id>/cmd}, por exemplo \texttt{\{"pwm": 40\}} ou \texttt{\{"regar": 3\}}.
-Resposta: \texttt{/json/miniestufa/<device\_id>/cmdexe}, por exemplo \texttt{\{"pwm": "OK 40"\}}. Envio a cada 5~s.
+\noindent\textbf{Tópicos MQTT.} Medidas: \texttt{/json/miniestufa/<device\_id>/attrs}, por exemplo \texttt{\{"t": 24.1, "h": 61.0\}}, a cada 5~s. Comandos: \texttt{/miniestufa/<device\_id>/cmd}, por exemplo \texttt{\{"pwm": 100\}} ou \texttt{\{"regar": 5\}}. Resposta: \texttt{/json/miniestufa/<device\_id>/cmdexe}. Acesso remoto: \texttt{miniestufa/remoto/estado} (sai, retido) e \texttt{miniestufa/remoto/cmd} (entra).
 
-\subsection{Entidades criadas pela plataforma}
-\begin{table}[h]\centering\small
-\begin{tabularx}{\textwidth}{lL}
+\begin{table}[H]\centering\small
+\caption{Entidades criadas pela plataforma.}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}L}
 \toprule
 Entidade & Atributos \\
 \midrule
-\texttt{MiniGreenhouse:001} (configuração; editável pela página ou Postman) &
-name, crop, setpoint (°C, padrão 24), controlMode (fuzzy, histerese, manual), peltierMode (aquecer, resfriar: como os fios estão), soilMin (\%, 35), irrigationSeconds (3), irrigationInterval (min, 20), lightColor (\texttt{"255,0,180"}), lightOn (6~h), lightOff (20~h) \\
-\texttt{DigitalTwin:001} (escrita pelo gêmeo) &
-predictedTemperature (°C), residual (medida $-$ prevista, °C), controlEffort (\%, o que o controle pediu), setpoint, alert (texto), refGreenhouse \\
+\texttt{MiniGreenhouse:001}\newline(configuração; editável pela página, pelo Postman ou pelo painel remoto) &
+name, crop, setpoint (limite de baixo da faixa de dia, 24~°C), setpointNight (da noite, 20~°C), dayStart (6~h), nightStart (20~h), controlMode (histerese, fuzzy, manual), peltierMode, soilMin (40~\%), irrigationSeconds (5~s $\approx$ 250~mL), irrigationInterval (30~min), lightColor (\texttt{"255,0,120"}), preDawn (4,5~h), preDawnColor (\texttt{"255,0,60"}), lightOn (6~h), lightOff (18~h) \\
+\texttt{DigitalTwin:001}\newline(escrita pelo gêmeo) &
+predictedTemperature (°C), residual (medida $-$ prevista, °C), controlEffort (\%), setpoint, alert (texto), refGreenhouse \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\noindent Histórico: uma subscrição manda tudo do \texttt{/miniestufa} ao Cygnus, que grava uma tabela por entidade no banco \texttt{fei} (ex.: \texttt{miniestufa\_urn\_ngsi-ld\_AirSensor\_001\_AirSensor}), uma linha por atributo.
+\noindent\textbf{Histórico.} Uma subscrição manda tudo do \texttt{/miniestufa} ao Cygnus, que grava uma tabela por entidade no banco \texttt{fei} (ex.: \texttt{miniestufa\_urn\_ngsi-ld\_AirSensor\_001\_AirSensor}), uma linha por atributo com \texttt{recvTime}, \texttt{attrName} e \texttt{attrValue}. O Grafana consulta essas tabelas.
 
-\section{Gêmeo digital}
+\section{Gêmeo digital}\label{sec:gemeo}
 Modelo térmico de primeira ordem, com a temperatura externa medida e o esforço que a ESP diz ter aplicado:
 \[
-\frac{dT}{dt} = \frac{T_{ext}-T}{\tau} + K\,u, \qquad u\in[-100,100]\,\%,\quad K = \begin{cases}K_{aq} & u\ge 0\\ K_{res} & u<0\end{cases}
+\frac{dT}{dt} = \frac{T_{ext}-T}{\tau} + K\,u, \qquad u\in\{0,\,100\}\,\%\ \text{(relé)}.
 \]
-Valores iniciais: $\tau = 600$~s, $K_{aq}=1{,}7\times10^{-4}$ e $K_{res}=1{,}0\times10^{-4}$~°C/(s·\%), a trocar pelos do ensaio de degrau. A cada 10~s o gêmeo integra o modelo e calcula o resíduo. Resíduo acima de 2~°C por mais de 1~min gera alerta (ventoinha parada, tampa aberta, Peltier solto). O gêmeo ressincroniza com a medida a cada 30~min ou pelo botão da página.
+Valores atuais: $\tau = 600$~s e $K=1{,}7\times10^{-4}$~°C/(s·\%), a trocar pelos do ensaio de degrau. A cada 10~s o gêmeo integra o modelo e calcula o resíduo (medida $-$ previsão). Resíduo acima de 1,2~°C por 6 ciclos seguidos (1~min) gera alerta: ventoinha parada, tampa aberta ou Peltier solto. O limiar é cerca de três vezes o erro do gêmeo sem falha (RMSE de 0,43~°C na simulação). O gêmeo ressincroniza com a medida a cada 30~min ou pelo botão da página.
 
-\section{Controle}
-\textbf{Fuzzy (Sugeno de ordem zero).} Entradas: erro $e=T_{sp}-T$ (5 conjuntos triangulares centrados em $-4,-2,0,2,4$~°C) e variação do erro $\dot e$ (3 conjuntos em $-0{,}3$, $0$ e $0{,}3$~°C/min, calculada pela reta dos últimos 2~min). Saída: esforço do Peltier com singletons $-100,-50,0,50,100$\,\%. Regra: nível da saída = nível de $e$ + nível de $\dot e$, limitado a $\pm2$; defuzzificação pela média ponderada.
+\textbf{Classificação.} Os dados vão da caixa ao modelo e as decisões voltam à caixa sem intervenção humana, nos dois sentidos; pela classificação de Kritzinger et al.~\cite{kritzinger2018}, é um gêmeo digital, e não uma sombra digital (que só recebe dados) nem um modelo digital (sem troca automática).
 
-\textbf{Histerese (comparação).} Liga a 100\,\% se $e>0{,}5$~°C, desliga dentro da faixa.
+\section{Rotina de controle}\label{sec:rotina}
+\begin{itemize}
+\item \textbf{Temperatura (relé 2, histerese).} De dia (6--20~h) a faixa é 24--27~°C; à noite a planta descansa e a faixa cai para 20--23~°C. O Peltier e as ventoinhas ligam abaixo do limite de baixo $+0{,}5$~°C e desligam acima do limite de baixo $+2$~°C, com no mínimo 60~s em cada estado para poupar o relé. Quando a caixa passa do limite de cima, o Peltier fica desligado e a caixa esfria sozinha.
+\item \textbf{Luz.} Das 4h30 às 6h, antes do sol, LEDs vermelhos com pouco azul (\texttt{255,0,60}); das 6 às 18~h, vermelho e azul (\texttt{255,0,120}); à noite, apagados.
+\item \textbf{Rega (relé 1).} Quando o solo cai abaixo de 40~\%, uma dose de $\approx$250~mL (5~s de bomba), no máximo uma a cada 30~min para a água se espalhar antes da próxima leitura.
+\item \textbf{Fuzzy.} Continua no serviço (modo \texttt{fuzzy}) para a montagem com MOSFET e PWM; com relé só faz sentido liga/desliga.
+\end{itemize}
 
-\textbf{Sentido.} Como a troca de sentido é feita à mão, o controle só aplica esforço no sentido indicado em \texttt{peltierMode}; se precisar do outro, zera o Peltier e avisa para inverter os fios.
+\section{Simulação de 3 dias com o clima de São Bernardo do Campo}\label{sec:sim}
+Enquanto o DHT22 e o sensor de solo não estão na caixa, simulamos a estufa com o clima real de São Bernardo do Campo de 12 a 14/12/2026 (temperatura e umidade horárias do Open-Meteo~\cite{openmeteo}). A planta simulada tem parâmetros diferentes dos do gêmeo ($\tau=700$~s, $K=1{,}5\times10^{-4}$, aquecimento de 0,6~°C pelos LEDs, ruído de 0,15~°C nos DHT22), para que o gêmeo não seja uma cópia perfeita. O solo perde água por evapotranspiração (parcela fixa, parcela com a luz e parcela com o déficit de pressão de vapor). Duas estratégias sobre o mesmo clima e os mesmos eventos:
+\begin{itemize}
+\item \textbf{Linha de base}: sem controle térmico; luz das 6 às 18~h; rega por horário (7 e 17~h, 250~mL).
+\item \textbf{Gêmeo + rotina}: a rotina da Seção~\ref{sec:rotina} com o gêmeo da Seção~\ref{sec:gemeo}.
+\end{itemize}
+Dois eventos de falha foram injetados à noite, com o aquecimento em uso: tampa aberta por 20~min (12/12, 23~h) e ventoinha parada por 40~min (13/12, 3~h). Cada dia é uma repetição ($n=3$). Tudo é gerado por \texttt{simulacao/simular.py}.
 
-\textbf{Demais atuadores.} Ventoinhas ligadas junto com o Peltier; rega de \texttt{irrigationSeconds} quando o solo cai abaixo de \texttt{soilMin}, no máximo uma a cada \texttt{irrigationInterval}; luz com a cor configurada entre \texttt{lightOn} e \texttt{lightOff}.
+\begin{table}[H]\centering\small
+\caption{Resultados da simulação (média $\pm$ desvio padrão entre os 3 dias).}\label{tab:res}
+\begin{tabular}{lcc}
+\toprule
+Métrica & Linha de base & Gêmeo + rotina \\
+\midrule
+Tempo na faixa de temperatura (\%) & 40,6 $\pm$ 7,0 & 77,3 $\pm$ 20,9 \\
+Desvio médio fora da faixa (°C) & 1,1 $\pm$ 0,5 & 0,6 $\pm$ 0,9 \\
+Tempo com solo abaixo de 35~\% (\%) & 22,9 $\pm$ 27,9 & 0,0 $\pm$ 0,0 \\
+Umidade mínima do solo (\%) & 27,1 $\pm$ 8,6 & 40,0 $\pm$ 0,3 \\
+Peltier ligado (h/dia) & 0 & 2,7 $\pm$ 2,1 \\
+Água em 3 dias (mL) & 1500 (6 regas) & 2750 (11 regas) \\
+Energia em 3 dias (Wh) & 144 & 690 \\
+Trocas do relé em 3 dias & 0 & 416 \\
+RMSE do gêmeo fora dos eventos (°C) & -- & 0,43 $\pm$ 0,08 \\
+Tempo até o alerta: tampa / ventoinha (min) & -- & 4 / 8 \\
+Minutos de alerta sem falha & -- & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{Experimentos previstos}
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig_temperatura.png}
+\caption{Temperatura dentro da caixa nas duas estratégias, com a faixa alvo de dia e de noite e o clima de fora.}\label{fig:temp}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig_atuadores_solo.png}
+\caption{Acima: relé do Peltier e das ventoinhas e LEDs (faixa baixa = pré-amanhecer). Abaixo: umidade do solo; o gêmeo rega quando cai abaixo de 40~\%, a linha de base só às 7 e 17~h.}\label{fig:solo}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig_gemeo_residuo.png}
+\caption{Previsão do gêmeo contra a medida e resíduo. As faixas vermelhas são os minutos com alerta; aparecem só nas duas falhas injetadas.}\label{fig:res}
+\end{figure}
+
+\textbf{Leitura.} Nos dois primeiros dias a rotina deixou a caixa na faixa cerca de 89~\% do tempo, contra 33--43~\% da linha de base. No dia 14/12 a tarde chegou a 31~°C fora; como o Peltier só aquece (o relé não inverte a corrente), a caixa passou da faixa e o tempo na faixa caiu para 53~\%. Isso explica o desvio grande e mostra a principal limitação: para resfriar seria preciso inverter a pastilha (ponte H ou dois relés). A rega por limiar evitou o solo abaixo de 35~\% em todos os dias, ao custo de 83~\% mais água; a linha de base passou 54~\% do dia 14 abaixo de 35~\%. O gêmeo acusou as duas falhas em 4 e 8~min sem nenhum alarme falso; a falha da ventoinha demora mais porque a histerese compensa parte da perda mantendo o Peltier ligado mais tempo. A energia sobe de 144 para 690~Wh em 3 dias, quase toda do Peltier.
+
+\textbf{Limitações.} Dados simulados: o modelo do solo e do ar não foi calibrado; os parâmetros da caixa saem do ensaio de degrau. São 3 dias, um clima e uma semente de ruído. Os números devem ser refeitos com a estufa montada.
+
+\textbf{Pilha rodando.} Além do script, a plataforma inteira roda com a ESP simulada (\texttt{docker compose --profile simulado up -d}) usando o clima de agora em São Bernardo do Campo; os dados passam pelo caminho completo (MQTT, IoT Agent, Orion, gêmeo, Cygnus, MySQL, Grafana) e podem ser exportados do MySQL.
+
+\section{Experimentos com a estufa montada}
 \begin{enumerate}
-\item Degrau em malha aberta (Peltier fixo, modo manual) para ajustar $\tau$, $K_{aq}$ e $K_{res}$.
-\item Linha de base sem controle.
-\item Histerese $\times$ fuzzy no mesmo setpoint: erro médio, sobressinal, tempo de subida, energia (soma do esforço).
-\item Falha provocada (desligar a ventoinha ou abrir a tampa): tempo até o alerta do gêmeo.
-\item Latência sensor $\to$ Orion $\to$ comando $\to$ ESP.
+\item Degrau em malha aberta (relé fixo, modo manual) para ajustar $\tau$ e $K$.
+\item Linha de base (rotina fixa por horário) contra gêmeo + rotina, no mínimo 24~h cada.
+\item Falha provocada (desligar a ventoinha, abrir a tampa): tempo até o alerta.
+\item Latência medida $\to$ Orion $\to$ comando $\to$ ESP, local e pela nuvem.
+\item Calibração da bomba (\texttt{cal} e \texttt{vazao} no firmware de teste) e do sensor de solo (seco e molhado).
 \end{enumerate}
 
-\section{Pontos em aberto}
+\section{O que a disciplina pede e quem faz}
+Pela Aula~9: artigo de 6 a 8 páginas no modelo LaTeX INOVA FEI (seções I Introdução, II Fundamentação e relacionados com tabela de 4 a 6 trabalhos e a linha ``Este trabalho'', III Arquitetura, IV Implementação, V Gêmeo digital, VI Avaliação com linha de base e variabilidade, VII Segurança, VIII Conclusão com TRL; resumo com o resultado em número; referências IEEE com DOI); apresentação de 15~min e 5~min de perguntas no template da FEI, todos falando, com vídeo de 60 a 90~s da demonstração; repositório com tag \texttt{entrega-final}, README que sobe tudo e \texttt{docs/} (arquitetura, decisões, gêmeo, experimentos, modelo de ameaças). Prazos no Moodle: seminário 15/12 23h59; Entrega Parcial 1 (modelo de dados, este documento serve) 16/12 23h59. A formalização do grupo (PDF com nome completo e RA) não foi enviada.
+
+\begin{table}[H]\centering\small
+\caption{Onde está cada coisa para o artigo e os slides.}
+\begin{tabularx}{\textwidth}{lL}
+\toprule
+Seção do artigo / slide & Material \\
+\midrule
+III Arquitetura & Figura~\ref{fig:arq}, tabelas de hardware e software, decisões (ESP-NOW em vez de Wi-Fi da FEI; relé em vez de MOSFET; HiveMQ por ponte em vez de abrir porta) \\
+IV Implementação & \texttt{plataforma/}, \texttt{firmware/}, modelo de dados (Seção~\ref{sec:dados}) \\
+V Gêmeo digital & Seção~\ref{sec:gemeo}, Figura~\ref{fig:res} \\
+VI Avaliação & Tabela~\ref{tab:res}, Figuras~\ref{fig:temp} a \ref{fig:res}; CSV em \texttt{simulacao/resultados/} \\
+VII Segurança & PC sem porta aberta; TLS e usuário/senha no HiveMQ; senhas fora do repositório; limites no firmware (2~min sem comando, 45~°C, bomba 10~s) \\
+Vídeo & caixa montada + painel remoto mudando a cor do LED e regando \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent Divisão combinada: Lucas gera os dados e sobe o código; Guilherme escreve o artigo; Leandro faz o vídeo e a apresentação; Luís cria o usuário no GitHub para sincronizar.
+
+\section{Como rodar}
+Repositório: \url{https://github.com/lecarnevali/iot-estufa}, pasta \texttt{MiniEstufa/} (passo a passo no \texttt{README.md}).
 \begin{itemize}
-\item Modelos dos MOSFETs (precisam conduzir com 3,3~V no gate, como o IRLZ44N; senão, transistor para levar o gate a 12~V).
-\item Calibração do sensor de solo (leitura seco e molhado).
-\item Cultivo: feijão no algodão (germina em poucos dias) ou mini tomate na terra.
+\item Plataforma com a caixa simulada: \texttt{cd plataforma \&\& docker compose --profile simulado up -d --build}. Gêmeo em \texttt{localhost:5000}, Grafana em \texttt{localhost:3000}.
+\item Simulação de 3 dias: \texttt{cd simulacao \&\& python simular.py} (gera a Tabela~\ref{tab:res} e as figuras).
+\item Caixa real: gravar \texttt{firmware/mini\_estufa} (\texttt{LIGACAO 2}, \texttt{RELES 1}) na ESP32 da caixa e \texttt{firmware/gateway\_espnow} na do PC; \texttt{python plataforma/ponte\_serial.py COMx}.
+\item De casa: \texttt{plataforma/remoto/painel-remoto.html} com o host, usuário e senha do HiveMQ Cloud.
 \end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{kritzinger2018} W.~Kritzinger, M.~Karner, G.~Traar, J.~Henjes e W.~Sihn, ``Digital Twin in manufacturing: A categorical literature review and classification,'' \emph{IFAC-PapersOnLine}, v.~51, n.~11, p.~1016--1022, 2018. DOI: 10.1016/j.ifacol.2018.08.474.
+\bibitem{openmeteo} Open-Meteo, ``Weather Forecast API,'' dados horários para $-23{,}69$, $-46{,}565$ (São Bernardo do Campo). Disponível em: \url{https://open-meteo.com/en/docs}. Acesso em: 15 dez. 2026.
+\end{thebibliography}
 
 \end{document}

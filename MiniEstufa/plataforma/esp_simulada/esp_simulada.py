@@ -3,8 +3,10 @@ PEL220 - Mini estufa - ESP simulada
 
 Faz o mesmo que o firmware (firmware/mini_estufa) com SIMULAR 1, nos mesmos topicos MQTT,
 para testar a plataforma sem placa. Fisica da caixa (de proposito um pouco diferente do gemeo):
-  dT/dt = (Text - T)/TAU + K*u     com ventoinha desligada o Peltier rende 30 %
-  solo seca devagar; cada segundo de bomba sobe ~5 %
+  dT/dt = (Text - T)/TAU + K*u + LED     com ventoinha desligada o Peltier rende 30 %
+  Text e UR de fora: clima de agora em Sao Bernardo do Campo (Open-Meteo, por hora);
+  sem internet, uma senoide de 20 a 28 degC.
+  solo: evapotranspiracao (base + luz + deficit de vapor); bomba a 50 mL/s, 250 mL ~ +12 %
 
 Topicos (chave = APIKEY):
   medidas    /json/<chave>/<dev>/attrs
@@ -14,6 +16,8 @@ Topicos (chave = APIKEY):
 
 import json
 import math
+import urllib.request
+from datetime import datetime, timedelta, timezone
 import os
 import random
 import time
@@ -28,12 +32,48 @@ TIMEOUT_PELTIER = 120  # s sem comando -> desliga (igual ao firmware)
 
 TAU, K_AQ, K_RES = 700.0, 1.5e-4, 0.9e-4
 
-caixa = {"tin": 23.0, "hin": 60.0, "solo": 50.0}
+caixa = {"tin": 22.0, "hin": 70.0, "solo": 55.0}
 atuador = {"u": 0, "fan": "OFF", "cor": "0,0,0", "bomba_ate": 0.0, "ult_cmd_peltier": 0.0}
 
 
+URL_CLIMA = ("https://api.open-meteo.com/v1/forecast?latitude=-23.69&longitude=-46.565"
+             "&hourly=temperature_2m,relative_humidity_2m&past_days=1&forecast_days=2"
+             "&timezone=America%2FSao_Paulo")
+clima = {"t": [], "ts": [], "ur": [], "baixado": 0.0}
+
+
+def atualizar_clima():
+    if time.time() - clima["baixado"] < 3600:
+        return
+    clima["baixado"] = time.time()
+    try:
+        with urllib.request.urlopen(URL_CLIMA, timeout=15) as r:
+            h = json.loads(r.read())["hourly"]
+        clima["ts"] = [datetime.fromisoformat(x).replace(tzinfo=timezone(timedelta(hours=-3))).timestamp() for x in h["time"]]
+        clima["t"], clima["ur"] = h["temperature_2m"], h["relative_humidity_2m"]
+        print("clima de SBC atualizado (Open-Meteo)", flush=True)
+    except Exception as e:
+        print("sem clima da internet, usando senoide:", e, flush=True)
+
+
+def fora(t):
+    """(temperatura, UR) de fora no instante t, interpolando o clima horario."""
+    ts = clima["ts"]
+    if ts and ts[0] <= t <= ts[-1]:
+        i = max(0, min(len(ts) - 2, int((t - ts[0]) // 3600)))
+        f = (t - ts[i]) / 3600
+        return (clima["t"][i] + f * (clima["t"][i + 1] - clima["t"][i]),
+                clima["ur"][i] + f * (clima["ur"][i + 1] - clima["ur"][i]))
+    h = (t / 3600 - 3) % 24
+    return 24.0 - 4.0 * math.cos(2 * math.pi * (h - 3) / 24), 75.0
+
+
 def t_externa(t):
-    return 23.0 + 2.0 * math.sin(2 * math.pi * t / 86400)  # varia devagar ao longo do dia
+    return fora(t)[0]
+
+
+def psat(t):
+    return 0.6108 * math.exp(17.27 * t / (t + 237.3))
 
 
 def fisica(dt):
@@ -43,11 +83,19 @@ def fisica(dt):
     k = K_AQ if u >= 0 else K_RES
     if atuador["fan"] != "ON":
         k *= 0.3
-    caixa["tin"] += dt * ((tex - caixa["tin"]) / TAU + k * u)
-    caixa["solo"] -= dt * 0.002  # ~7 %/h
+    luz = atuador["cor"] != "0,0,0"
+    caixa["tin"] += dt * ((tex - caixa["tin"]) / TAU + k * u + (0.6 / TAU if luz else 0.0))
+    ure = fora(t)[1]
+    e_out = psat(tex) * ure / 100
+    e_in = psat(caixa["tin"]) * caixa["hin"] / 100
+    vpd = max(0.0, psat(caixa["tin"]) - e_in)
+    et = (0.25 + (1.6 if luz else 0.0) + 0.9 * vpd) / 3600.0            # %/s
+    caixa["solo"] = max(5.0, caixa["solo"] - et * dt * caixa["solo"] / 60.0)
     if time.time() < atuador["bomba_ate"]:
-        caixa["solo"] = min(95.0, caixa["solo"] + 5.0 * dt / ACEL)
-    caixa["hin"] = max(30.0, min(95.0, caixa["hin"] + random.uniform(-0.3, 0.3)))
+        caixa["solo"] = min(95.0, caixa["solo"] + 2.4 * dt / ACEL)       # 50 mL/s, 250 mL ~ 12 %
+    e_in += dt * ((e_out - e_in) / (TAU * 3) + 0.004 * et)
+    caixa["hin"] = max(20.0, min(99.0, 100 * e_in / psat(caixa["tin"])))
+    caixa["ure"] = ure
     return tex
 
 
@@ -114,6 +162,7 @@ def main():
     while True:
         time.sleep(0.5)
         agora = time.time()
+        atualizar_clima()
         tex = fisica((agora - t_ant) * ACEL)
         t_ant = agora
         if atuador["u"] and agora - atuador["ult_cmd_peltier"] > TIMEOUT_PELTIER:
@@ -128,7 +177,7 @@ def main():
             r = lambda x, d=0.2: round(x + random.uniform(-d, d), 1)
             medidas = {
                 "dhtin": {"t": r(caixa["tin"]), "h": r(caixa["hin"], 0.5)},
-                "dhtext": {"t": r(tex), "h": r(55.0, 1.0)},
+                "dhtext": {"t": r(tex), "h": r(caixa.get("ure", 70.0), 1.0)},
                 "solo": {"m": r(caixa["solo"], 0.5), "a": int(3000 - 15 * caixa["solo"])},
                 **estados(),
             }

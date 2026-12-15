@@ -69,15 +69,20 @@ ID = {d[0]: d[1] for d in DISPOSITIVOS}
 CONFIG_PADRAO = {
     "name": ("Text", "Mini estufa PEL220"),
     "crop": ("Text", "feijao"),
-    "setpoint": ("Number", 24.0),          # degC, faixa boa para feijao (18 a 25)
-    "controlMode": ("Text", "fuzzy"),      # fuzzy, histerese ou manual
+    "setpoint": ("Number", 24.0),          # degC: limite de baixo da faixa de dia (24 a 27)
+    "setpointNight": ("Number", 20.0),     # degC: limite de baixo da faixa da noite (descanso, 20 a 23)
+    "dayStart": ("Number", 6),             # h: comeca a faixa de dia
+    "nightStart": ("Number", 20),          # h: comeca o descanso
+    "controlMode": ("Text", "histerese"),  # histerese (rele, padrao), fuzzy (MOSFET/PWM) ou manual
     "peltierMode": ("Text", "aquecer"),    # lado quente para dentro (aquecer) ou fios invertidos (resfriar)
-    "soilMin": ("Number", 35.0),           # % abaixo do qual rega
-    "irrigationSeconds": ("Number", 3),    # s de bomba por rega
-    "irrigationInterval": ("Number", 20),  # min entre regas
-    "lightColor": ("Text", "255,0,180"),   # R,G,B (o Orion nao aceita parenteses nem ponto e virgula)
+    "soilMin": ("Number", 40.0),           # % abaixo do qual rega
+    "irrigationSeconds": ("Number", 5),    # s de bomba por rega (~250 mL a 50 mL/s)
+    "irrigationInterval": ("Number", 30),  # min entre regas
+    "lightColor": ("Text", "255,0,120"),   # R,G,B de dia (o Orion nao aceita parenteses nem ponto e virgula)
+    "preDawn": ("Number", 4.5),            # h: LEDs antes do sol
+    "preDawnColor": ("Text", "255,0,60"),  # vermelho com pouco azul
     "lightOn": ("Number", 6),              # hora que acende
-    "lightOff": ("Number", 20),            # hora que apaga
+    "lightOff": ("Number", 18),            # hora que apaga
 }
 
 # --- 2. HTTP ------------------------------------------------------------------------
@@ -161,6 +166,7 @@ def provisionar():
 # dT/dt = (Text - T) / TAU + K * u        u = esforco do Peltier, -100 (resfria) a +100 (aquece)
 # Valores iniciais chutados; o ensaio de degrau (experimento a) da os valores da nossa caixa.
 MODELO = {"tau": 600.0, "k_aquece": 1.7e-4, "k_resfria": 1.0e-4}
+LIMIAR = 1.2    # degC: ~3 x RMSE do gemeo sem falha (simulacao/simular.py); 6 ciclos seguidos = alerta
 
 
 class Gemeo:
@@ -176,7 +182,7 @@ class Gemeo:
         k = MODELO["k_aquece"] if u >= 0 else MODELO["k_resfria"]
         self.t_prev += dt * ((t_ext - self.t_prev) / MODELO["tau"] + k * u)
         self.residuo = t_med - self.t_prev
-        self.fora = self.fora + 1 if abs(self.residuo) > 2.0 else 0
+        self.fora = self.fora + 1 if abs(self.residuo) > LIMIAR else 0
 
     def sincronizar(self, t_med):
         self.t_prev = t_med
@@ -256,6 +262,7 @@ class Controle:
         self.ult_rega = 0.0
         self.hist = []          # (instante, temperatura) dos ultimos 2 min, para a derivada
         self.u = 0.0
+        self.troca = 0.0
 
     def manda(self, dev, nome, valor, refresco=60):
         """Envia so quando muda ou a cada 'refresco' s (a ESP desliga o Peltier sem comando por 2 min)."""
@@ -270,8 +277,11 @@ class Controle:
         tin = num(ents.get(ID["dhtin"], {}), "temperature")
         tex = num(ents.get(ID["dhtext"], {}), "temperature")
         solo = num(ents.get(ID["solo"], {}), "soilMoisture")
-        sp = float(cfg.get("setpoint", 24))
-        modo = cfg.get("controlMode", "fuzzy")
+        agora_l = datetime.now(FUSO)
+        hora_f = agora_l.hour + agora_l.minute / 60
+        de_dia = float(cfg.get("dayStart", 6)) <= hora_f < float(cfg.get("nightStart", 20))
+        sp = float(cfg.get("setpoint", 24)) if de_dia else float(cfg.get("setpointNight", 20))
+        modo = cfg.get("controlMode", "histerese")
         sentido = cfg.get("peltierMode", "aquecer")
         avisos = []
 
@@ -298,7 +308,19 @@ class Controle:
                 if abs(u) < 5:      # zona morta: nao fica ligando o Peltier a 2 %, 3 %
                     u = 0.0
             elif modo == "histerese":
-                u = 100.0 if erro > 0.5 else (-100.0 if erro < -0.5 else 0.0)
+                # rele (liga/desliga): liga abaixo de sp + 0,5; desliga acima de sp + 2;
+                # no minimo 60 s em cada estado para poupar o rele
+                t_med = sp - erro
+                quer = self.u
+                if t_med < sp + 0.5:
+                    quer = 100.0
+                elif t_med > sp + 2.0:
+                    quer = 0.0
+                if quer != self.u and time.time() - self.troca < 60:
+                    quer = self.u
+                if quer != self.u:
+                    self.troca = time.time()
+                u = quer
             if modo != "manual":
                 if sentido == "aquecer" and u < 0:
                     if erro < -1:
@@ -325,11 +347,13 @@ class Controle:
                 self.ult_rega = time.time()
 
         # Luz: fotoperiodo
-        hora = datetime.now(FUSO).hour
-        acesa = float(cfg.get("lightOn", 6)) <= hora < float(cfg.get("lightOff", 20))
+        pre = float(cfg.get("preDawn", 4.5)) <= hora_f < float(cfg.get("lightOn", 6))
+        acesa = float(cfg.get("lightOn", 6)) <= hora_f < float(cfg.get("lightOff", 18))
         if modo != "manual":
-            if acesa:
-                self.manda("led", "cor", cfg.get("lightColor", "255,0,180"), refresco=300)
+            if pre:
+                self.manda("led", "cor", cfg.get("preDawnColor", "255,0,60"), refresco=300)
+            elif acesa:
+                self.manda("led", "cor", cfg.get("lightColor", "255,0,120"), refresco=300)
             else:
                 self.manda("led", "off", "", refresco=300)
 

@@ -4,7 +4,9 @@ Projeto em grupo da disciplina (Prof. Rafael). Seminário 15/12, Entrega Parcial
 
 | Pasta | O que tem |
 |---|---|
-| `modelo/modelo-mini-estufa.pdf` | Modelo do sistema: hardware e pinos, arquitetura, modelo de dados NGSI, gêmeo, fuzzy, experimentos |
+| `modelo/modelo-mini-estufa.pdf` | **Documentação do projeto**: hardware e pinos, arquitetura, ferramentas, modelo de dados NGSI, gêmeo, rotina, simulação, o que a disciplina pede |
+| `simulacao/` | Simulação de 3 dias com o clima de SBC (`simular.py`), resultados e `exportar_mysql.py` |
+| `docs/` | Arquitetura, decisões, gêmeo, experimentos e modelo de ameaças (o que a rubrica procura no repositório) |
 | `plataforma/` | Tudo em contêineres: FIWARE (Orion, IoT Agent, Mosquitto, Cygnus, MySQL, Grafana) + `gemeo` + `esp_simulada` |
 | `firmware/mini_estufa/` | Firmware da caixa, ESP8266 ou ESP32 (Arduino IDE); Wi-Fi, cabo USB ou ESP-NOW |
 | `firmware/gateway_espnow/` | ESP32 gateway: ESP-NOW ↔ USB do PC servidor |

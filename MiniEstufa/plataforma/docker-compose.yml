@@ -180,7 +180,7 @@ services:
       <<: *tenant
       MQTT_HOST: mosquitto
       INTERVALO: "5"
-      ACELERACAO: "10"       # 10 s da caixa por segundo real
+      ACELERACAO: "1"        # tempo real (o clima de fora e o de agora em SBC)
 
 volumes:
   mongo-db:
