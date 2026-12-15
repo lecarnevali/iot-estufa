@@ -163,7 +163,7 @@ def main():
         time.sleep(0.5)
         agora = time.time()
         atualizar_clima()
-        tex = fisica((agora - t_ant) * ACEL)
+        tex = fisica(min(agora - t_ant, 2.0) * ACEL)   # PC suspenso: nao dar um passo de horas
         t_ant = agora
         if atuador["u"] and agora - atuador["ult_cmd_peltier"] > TIMEOUT_PELTIER:
             atuador["u"] = 0  # seguranca: plataforma calada, Peltier desliga
