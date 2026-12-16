@@ -1,0 +1,341 @@
+% =============================================================================
+% Artigo do projeto final da PEL 220 - Internet das Coisas e Gêmeos Digitais.
+% Classe tcc.cls preservada, sem modificações.
+% Compilação: latexmk -pdf main (pdfLaTeX + Biber).
+% =============================================================================
+\documentclass{tcc}
+\lhead{PEL 220 -- Internet das Coisas e Gêmeos Digitais}
+\renewcommand{\inovasemestre}{Projeto final -- 2026}
+\addbibresource{referencias.bib}
+\renewcommand*{\bibfont}{\small}
+\setlength{\bibitemsep}{0pt}
+
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{booktabs}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\newcommand{\preencher}[1]{\textcolor{red}{[#1]}}
+\newcommand{\gc}{\,\textdegree C}
+
+% Estilos da figura de arquitetura
+\tikzset{
+  bloco/.style={draw, rounded corners=2pt, minimum width=2.3cm, minimum height=0.85cm,
+    align=center, font=\fontsize{6.5}{7.5}\selectfont\sffamily, inner sep=2pt},
+  fis/.style={bloco, fill=green!12, draw=green!50!black},
+  plat/.style={bloco, fill=azulFEI!12, draw=azulFEI},
+  nuv/.style={bloco, fill=orange!15, draw=orange!70!black},
+  fluxo/.style={<->, >=Stealth, thick, gray!70!black},
+  fluxo1/.style={->, >=Stealth, thick, gray!70!black},
+  rot/.style={font=\fontsize{5.5}{6}\selectfont\sffamily, midway, above, inner sep=1.5pt}
+}
+
+\begin{document}
+% --------------------------- CAPA DO ARTIGO ---------------------------------
+\inovacapa{
+\inovatitle{Mini estufa com Peltier
+e Gêmeo Digital}
+
+\autores{Guilherme Vieira Silva Gonçalves$^1$, Leandro Carnevali Ferro$^1$, Luiz Carlos José Louredo Junior$^1$, Lucas Mateus de Moraes$^1$}
+
+\filiacao{$^1$ Programa de Pós-Graduação em Engenharia Elétrica -- Centro Universitário FEI}
+
+\email{gvieiras@fei.edu.br, leandro.ferro@fei.edu.br, luizcarloslouredo@gmail.com, lumoraes@fei.edu.br}
+
+\orientador{Professor: Prof. Dr. Rafael Gomes Alves}
+
+\filiacao{PEL 220 -- Internet das Coisas e Gêmeos Digitais, Centro Universitário FEI}
+
+\email{ralves@fei.edu.br}
+
+\resumo{Uma rotina fixa por horário não reage às condições medidas em uma estufa nem percebe falhas de atuadores. Este trabalho avalia se um gêmeo digital combinado a uma rotina de controle melhora esse quadro em uma mini estufa de bancada projetada para a plataforma FIWARE. O gêmeo integra um modelo térmico de primeira ordem a cada 10 s e gera alertas pelo resíduo entre a temperatura medida e a prevista. Em simulação de três dias com clima de São Bernardo do Campo, a estratégia combinada manteve a temperatura na faixa-alvo em 77,3\,\% do tempo, contra 40,6\,\% da linha de base, e o solo não ficou abaixo de 35\,\% de umidade (na linha de base, ficou em cerca de 23\,\% do tempo), com 83\,\% mais água e 4,8 vezes mais energia estimada. As falhas simuladas de tampa aberta e ventoinha parada foram identificadas em 4 e 8 min. Como a linha de base não aquece, o efeito do modelo não foi isolado. Os sensores já estão instalados, mas o ensaio na caixa não foi realizado; o nível de prontidão tecnológica demonstrado é TRL 3.}
+
+\keyword{Gêmeo Digital, FIWARE, Internet das Coisas, Mini Estufa, Peltier}
+}
+
+% =============================================================================
+\section{Introdução}
+Estufas de pequena escala precisam acompanhar variáveis como temperatura do ar, umidade do substrato e iluminação. Uma rotina fixa por horário é simples de implementar, mas não reage diretamente às condições medidas nem identifica, por si só, quando um atuador deixa de operar como esperado. A Internet das Coisas (IoT) permite reunir sensores, atuadores e serviços de dados; o gêmeo digital acrescenta uma representação computacional conectada ao sistema físico, que pode apoiar a previsão, o controle e a detecção de desvios.
+
+A aplicação de FIWARE à agricultura já foi avaliada em uma bancada de testes para agricultura de precisão, com diferentes implantações e cargas simuladas \cite{martinez2016}. Alves et al. apresentaram, no contexto do projeto SWAMP, um gêmeo digital para agricultura inteligente em estágio inicial, com aquisição de dados de uma sonda de solo e visualização em painel \cite{alves2019}. Verdouw et al. propuseram uma tipologia e uma estrutura de implementação para gêmeos digitais na agricultura, aplicadas a cinco casos de agricultura inteligente, incluindo horticultura em estufa \cite{verdouw2021}. Pylianidis et al. revisaram 28 casos de uso agrícola publicados entre 2017 e 2020 \cite{pylianidis2021}. Para a detecção de falhas, Isermann descreve métodos baseados em modelos dinâmicos e na análise de sintomas derivados de sinais medidos \cite{isermann2005}.
+
+Neste projeto, a plataforma FIWARE utilizada nas atividades da disciplina é aplicada a uma mini estufa de bancada. O serviço do gêmeo lê as entidades NGSI, atualiza um modelo térmico, executa a rotina de controle e escreve comandos para aquecimento, rega e iluminação. O resíduo entre a temperatura medida e a prevista é utilizado como indicador de falha. A avaliação apresentada neste artigo compara a estratégia combinada de gêmeo e rotina com uma linha de base por horário, em simulação.
+
+A pergunta de avaliação é: como a estratégia combinada de gêmeo digital e rotina se comporta, em comparação com uma rotina fixa por horário, quanto à temperatura, à umidade do solo e à identificação de falhas? O escopo não inclui avaliar crescimento ou produtividade da planta.
+
+As contribuições descritas são: (i) integração de uma mini estufa à plataforma FIWARE, com ESP-NOW entre a ESP32 da caixa e uma ESP32 gateway; (ii) modelagem térmica de primeira ordem e detecção de falhas por resíduo; e (iii) comparação simulada de duas estratégias sob o mesmo clima e os mesmos eventos de falha. A avaliação não permite atribuir isoladamente ao modelo do gêmeo o ganho observado na temperatura, pois a linha de base não possui controle térmico.
+
+% =============================================================================
+\section{Fundamentação e trabalhos relacionados}
+\label{sec:fundamentacao}
+
+\begin{table*}[t]
+\caption{Trabalhos relacionados e posicionamento do projeto.}
+\label{tab:relacionados}
+\centering\footnotesize
+\begin{tabular}{|L{2.5cm}|L{4.2cm}|L{4.5cm}|L{4.0cm}|}
+\hline
+\textbf{Trabalho} & \textbf{Abordagem descrita} & \textbf{Contribuição relevante} & \textbf{Relação com este projeto} \\ \hline
+Martínez et al. (2016) \cite{martinez2016} & Bancada FIWARE para agricultura de precisão, com carga simulada. & Avalia a pilha FIWARE em ambiente de laboratório. & A mesma pilha é utilizada; neste projeto, o serviço também envia comandos à caixa. \\ \hline
+Alves et al. (2019) \cite{alves2019} & Gêmeo digital para agricultura inteligente, com sonda de solo e painel. & Demonstra aquisição e visualização de dados como etapa inicial de um gêmeo. & O ciclo do projeto inclui comandos de aquecimento, rega e luz. \\ \hline
+Verdouw et al. (2021) \cite{verdouw2021} & Tipologia e estrutura de implementação de gêmeos digitais na agricultura. & Estrutura aplicada a cinco casos, incluindo horticultura em estufa. & O projeto é um caso de bancada, com repositório e execução por comando. \\ \hline
+Pylianidis et al. (2021) \cite{pylianidis2021} & Revisão de casos de gêmeos digitais na agricultura, de 2017 a 2020. & Identifica e analisa 28 casos de uso. & O projeto acrescenta uma comparação quantitativa com linha de base, ainda simulada. \\ \hline
+Isermann (2005) \cite{isermann2005} & Detecção e diagnóstico de falhas baseados em modelos. & Fundamenta o uso de modelos dinâmicos e resíduos. & O projeto monitora o resíduo de um modelo térmico de primeira ordem. \\ \hline
+Kritzinger et al. (2018) \cite{kritzinger2018} & Classificação de modelo digital, sombra digital e gêmeo digital. & Distingue as classes pelo fluxo de dados. & Fundamenta a classificação do fluxo automático de medidas e comandos. \\ \hline
+\end{tabular}
+\end{table*}
+
+\subsection{Gêmeo digital e detecção de falhas}
+A ISO/IEC 30173 define gêmeo digital como a representação digital de uma entidade-alvo, com conexões de dados que permitem a convergência entre os estados físico e digital a uma taxa de sincronização adequada \cite{iso30173}. Kritzinger et al. distinguem modelo digital, sombra digital e gêmeo digital pelo grau de automação do fluxo de dados entre o objeto físico e sua representação: na sombra digital, o fluxo é automático apenas do objeto físico para o digital; no gêmeo digital, dados e comandos circulam automaticamente nos dois sentidos \cite{kritzinger2018}. No projeto, a arquitetura foi concebida para receber medições e devolver comandos à caixa pelo caminho FIWARE. Essa classificação descreve o fluxo de informação, mas não comprova, por si só, a precisão do modelo ou a validação com o equipamento físico.
+
+A detecção baseada em modelo compara a resposta observada com aquela esperada a partir de um modelo dinâmico. A diferença, ou resíduo, pode ser monitorada para identificar desvios persistentes \cite{isermann2005}. Neste trabalho, o resíduo térmico é utilizado para indicar situações compatíveis com tampa aberta, ventoinha parada ou Peltier desconectado. O método implementado utiliza um modelo físico simples e um limiar; não utiliza aprendizado de máquina.
+
+\subsection{Trabalhos relacionados}
+A Tabela~\ref{tab:relacionados} resume os trabalhos relacionados e explicita o aspecto que os diferencia do projeto. Martínez et al. avaliam a pilha FIWARE em uma bancada de agricultura de precisão, com cargas simuladas; aqui, a arquitetura também prevê o retorno de comandos aos atuadores \cite{martinez2016}. Alves et al. apresentam uma etapa inicial de gêmeo para agricultura inteligente, com sonda de solo e painel; neste projeto, o ciclo de controle inclui aquecimento, rega e iluminação \cite{alves2019}. Verdouw et al. apresentam uma estrutura conceitual e uma tipologia para gêmeos agrícolas, validadas em cinco casos; o presente projeto é uma bancada experimental com código e instruções de execução \cite{verdouw2021}. Pylianidis et al. revisam 28 casos agrícolas, enquanto este trabalho mede resultados em comparação com uma linha de base, ainda em simulação \cite{pylianidis2021}. Isermann fundamenta o uso de modelos dinâmicos e resíduos para detecção de falhas \cite{isermann2005}.
+
+% =============================================================================
+\section{Arquitetura}
+\label{sec:arquitetura}
+A ISO/IEC 30141 estabelece uma arquitetura de referência para sistemas IoT \cite{iso30141}, usada aqui como referência conceitual, sem avaliação de conformidade. Neste trabalho, a arquitetura parte dos requisitos da Tabela~\ref{tab:requisitos} e organiza a comunicação entre a caixa, o gateway, os serviços FIWARE, o gêmeo digital e o acesso remoto. A ESP32 da caixa concentra sensores, relés e LEDs. A comunicação com a ESP32 gateway ocorre por ESP-NOW; a gateway conecta-se ao computador servidor por USB, e uma ponte serial encaminha as mensagens ao broker Mosquitto, por MQTT \cite{mqtt}. O IoT Agent as converte em entidades NGSI v2 \cite{ngsiv2} no Orion Context Broker. O Orion mantém o estado atual e notifica o Cygnus, que grava o histórico no MySQL; o Grafana consulta esse histórico para exibição.
+
+\begin{table}[H]
+\caption{Requisitos de projeto.}
+\label{tab:requisitos}
+\centering\footnotesize
+\begin{tabular}{|L{2.9cm}|L{3.9cm}|}
+\hline
+\textbf{Requisito} & \textbf{Valor} \\ \hline
+Período de medida & 5 s \\ \hline
+Período de decisão & 10 s \\ \hline
+Faixa de temperatura & 24 a 27\gc{} (6h às 20h); 20 a 23\gc{} à noite \\ \hline
+Umidade do solo & Rega abaixo de 40\,\%; 250 mL, a cada 30 min no máximo \\ \hline
+Alerta (tampa ou ventoinha) & Em menos de 10 min, sem alarme falso \\ \hline
+Peltier sem comando & Desliga em 2 min \\ \hline
+Acesso remoto & Sem porta aberta para a internet \\ \hline
+\end{tabular}
+\end{table}
+
+O serviço do gêmeo consulta e atualiza as entidades no Orion a cada 10 s. Assim, as medidas sobem e os comandos descem pelo mesmo caminho FIWARE. Para o acesso remoto, uma ponte MQTT com TLS conecta o Mosquitto local ao HiveMQ Cloud. O fluxo remoto publica um resumo do estado e aceita pedidos pertencentes a uma lista de comandos permitidos. O fluxo remoto foi testado em 14/12/2026 com a pilha simulada e um broker público; falta exercitá-lo com o HiveMQ Cloud autenticado e a caixa real.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[fis]  (caixa) at (0,0)    {ESP32 da caixa\\sensores, relés e LEDs};
+  \node[fis]  (gate)  at (3.4,0)  {ESP32 gateway\\USB do PC servidor};
+  \node[plat] (mq)    at (6.8,0)  {Mosquitto\\broker MQTT};
+  \node[plat] (ia)    at (10.2,0) {IoT Agent\\MQTT $\leftrightarrow$ NGSI};
+  \node[plat] (or)    at (13.6,0) {Orion\\estado atual};
+  \node[plat] (cy)    at (13.6,2.2) {Cygnus\\histórico};
+  \node[plat] (my)    at (10.2,2.2) {MySQL};
+  \node[plat] (gr)    at (6.8,2.2)  {Grafana\\painéis};
+  \node[plat] (ge)    at (13.6,-2.2){Gêmeo digital\\modelo + rotina};
+  \node[nuv]  (hv)    at (6.8,-2.2) {HiveMQ Cloud\\TLS};
+  \node[nuv]  (pa)    at (3.4,-2.2) {Painel remoto\\celular ou casa};
+  \draw[fluxo]  (caixa) -- node[rot]{ESP-NOW} (gate);
+  \draw[fluxo]  (gate)  -- node[rot]{USB / serial} (mq);
+  \draw[fluxo]  (mq)    -- node[rot]{MQTT} (ia);
+  \draw[fluxo]  (ia)    -- node[rot]{NGSI v2} (or);
+  \draw[fluxo1] (or)    -- node[rot,right]{notifica} (cy);
+  \draw[fluxo1] (cy)    -- (my);
+  \draw[fluxo1] (my)    -- (gr);
+  \draw[fluxo]  (or)    -- node[rot,right]{lê e comanda} (ge);
+  \draw[fluxo]  (mq)    -- node[rot,right]{ponte MQTT / TLS} (hv);
+  \draw[fluxo]  (hv)    -- (pa);
+\end{tikzpicture}
+\caption{Arquitetura lógica da mini estufa. A plataforma FIWARE e o serviço do gêmeo são executados no computador servidor. O fluxo remoto foi testado apenas com a pilha simulada e um broker público; os sensores DHT22 e o sensor de solo já estão instalados, mas as demonstrações da plataforma e os resultados de desempenho provêm de simulação.}
+\label{fig:arquitetura}
+\end{figure*}
+
+Três decisões de arquitetura têm custos associados. \textit{ESP-NOW até uma gateway USB:} foi adotado porque a rede Wi-Fi da FEI isola os aparelhos; o custo é utilizar uma ESP32 adicional. \textit{Relés em vez de MOSFET com PWM:} os relés estavam disponíveis e isolam a carga de 12 V; o custo é o comando apenas liga/desliga, sem modulação, e a pastilha Peltier não resfria. \textit{Ponte MQTT com a nuvem:} utiliza TLS e conexão de saída; o custo é publicar apenas um resumo do estado e aceitar, na entrada, somente pedidos da lista permitida.
+
+% =============================================================================
+\section{Implementação}
+\label{sec:implementacao}
+\subsection{Montagem física e estado dos componentes}
+A Tabela~\ref{tab:hardware} resume o estado dos componentes. A bancada, registrada em 14 e 16/12/2026, reúne a caixa, a ESP32, o módulo de relés, duas ventoinhas, a fita de LED (luz de cultivo), o reservatório com mangueira e o copo com a planta. O DHT22 do ar interno e o sensor de solo já aparecem dentro da caixa. O DHT22 do ar externo também foi instalado, mas não aparece nas imagens. A pastilha Peltier e a ESP32 gateway fazem parte do projeto e também não aparecem. O vídeo mostra a luz acendendo e um relé ligado, com a ventoinha externa girando; esse relé foi acionado pelo firmware, em teste local, e não pela plataforma. Não há registro de rega com água. O grupo verificou em laboratório que as leituras dos sensores chegam à plataforma, mas esse teste não foi registrado. O ensaio na caixa, com medidas reais e controle pela plataforma, ainda não foi realizado.
+
+\begin{table}[t]
+\caption{Componentes da mini estufa e estado em 16/12/2026.}
+\label{tab:hardware}
+\centering\footnotesize
+\begin{tabular}{|L{2.2cm}|L{2.45cm}|L{1.8cm}|}
+\hline
+\textbf{Componente} & \textbf{Função} & \textbf{Estado} \\ \hline
+ESP32 da caixa & Sensores, relés e LEDs & Na bancada \\ \hline
+Módulo de relés & Acionamento das cargas & Um relé ligado em teste local \\ \hline
+Duas ventoinhas & Circulação de ar, dentro e fora & Na bancada; a externa gira com o relé ligado \\ \hline
+Fita de LED & Luz de cultivo & Acende na bancada \\ \hline
+Reservatório e mangueira & Armazenamento e condução de água & Na bancada \\ \hline
+Copo com planta & Elemento de cultivo & Na bancada \\ \hline
+Pastilha Peltier & Aquecimento da caixa & Parte do projeto; fora das fotos \\ \hline
+ESP32 gateway & Ponte ESP-NOW/USB & Parte do projeto; fora das fotos \\ \hline
+Dois DHT22 & Temperatura e umidade do ar interno e externo & Instalados; externo fora das fotos \\ \hline
+Sensor de solo & Umidade do substrato & Instalado \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Plataforma, entidades e operação}
+A plataforma é organizada em serviços conteinerizados e pode ser iniciada com o perfil simulado por meio do comando \texttt{docker} \texttt{compose} \texttt{-{}-profile} \texttt{simulado} \texttt{up} \texttt{-d} \texttt{-{}-build}. A Tabela~\ref{tab:versoes} lista as versões utilizadas. Cada sensor e atuador é representado por uma entidade NGSI v2 e relacionado à configuração da caixa, \texttt{MiniGreenhouse:001}, pelo atributo \texttt{refGreenhouse}. Os sensores publicam medições a cada 5 s; o gêmeo lê e comanda a cada 10 s. O Cygnus grava o histórico em uma tabela por entidade no MySQL.
+
+\begin{table}[H]
+\caption{Versões dos componentes de software.}
+\label{tab:versoes}
+\centering\footnotesize
+\begin{tabular}{|L{4.0cm}|L{2.8cm}|}
+\hline
+\textbf{Componente} & \textbf{Versão} \\ \hline
+Orion Context Broker & 4.1.0 \\ \hline
+IoT Agent JSON & 3.7.0 \\ \hline
+Cygnus NGSI & 3.11.0 \\ \hline
+Eclipse Mosquitto & 2.0.18 \\ \hline
+MySQL / MongoDB & 8.0 / 6.0 \\ \hline
+Grafana & 10.4.0 \\ \hline
+Python (serviço do gêmeo) & 3.12 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\caption{Entidades NGSI v2 e principais atributos e comandos.}
+\label{tab:entidades}
+\centering\footnotesize
+\begin{tabular}{|L{2.5cm}|L{2.5cm}|L{5.0cm}|L{4.5cm}|}
+\hline
+\textbf{Grupo} & \textbf{Entidade} & \textbf{Atributos} & \textbf{Comandos} \\ \hline
+Ar interno & \texttt{AirSensor:001} & temperature, humidity & -- \\ \hline
+Ar externo & \texttt{AirSensor:002} & temperature, humidity & -- \\ \hline
+Solo & \texttt{SoilSensor:001} & soilMoisture & -- \\ \hline
+Configuração & \texttt{MiniGreenhouse:}\newline\texttt{001} & Faixas de temperatura diurna/noturna, modo de controle, parâmetros de rega e luz & -- \\ \hline
+Gêmeo & \texttt{DigitalTwin:001} & Temperatura prevista, resíduo, esforço de controle e alerta & -- \\ \hline
+Peltier & \texttt{Peltier:001} & pwm/off; no hardware com relé, 0 ou 100\,\% & pwm, off \\ \hline
+Ventoinha & \texttt{Fan:001} & Estado ligado/desligado & on, off \\ \hline
+Bomba & \texttt{Pump:001} & Estado e duração da rega & regar (segundos), off \\ \hline
+Luz de cultivo & \texttt{GrowLight:001} & Cor da luz & cor, off \\ \hline
+\end{tabular}
+\end{table*}
+
+Uma mensagem de exemplo do sensor de temperatura e umidade interna é publicada em \texttt{/json/miniestufa/dhtin/attrs}, com atributos \texttt{t} e \texttt{h}, por exemplo \texttt{\{"t":24.1,"h":61.0\}}. Um comando de rega é publicado em \texttt{/miniestufa/bomba/cmd}, por exemplo \texttt{\{"regar":5\}}. O histórico é persistido pelo Cygnus no MySQL.
+
+A gravação de tela da plataforma, feita em 15/12/2026 com a ESP simulada, mostra quatro operações: alteração do setpoint de 24 para 26\gc; acionamento manual da bomba por 5 s, com a umidade exibida passando de 67 para 72\,\%; mudança da cor da luz de rosa para azul; e consulta ao Grafana. O painel do Grafana nessa gravação mostra um histórico de execução anterior, das 12h04 às 12h41, e não a mesma execução de 35 s. Assim, a gravação comprova a operação da interface e dos comandos na simulação, não a rega física nem o acionamento da caixa real.
+
+% =============================================================================
+\section{Gêmeo digital e detecção de falhas}
+\label{sec:gemeo}
+O serviço do gêmeo utiliza um modelo térmico de primeira ordem, com a temperatura externa e o esforço aplicado pela ESP32 como entradas:
+\begin{equation}
+  \frac{dT}{dt} = \frac{T_{\mathrm{fora}} - T}{\tau} + K\,u,
+  \label{eq:modelo}
+\end{equation}
+com $\tau = 600$ s e $K = 1{,}7 \times 10^{-4}$\gc$/(s\,\%)$. Esses parâmetros são provisórios e deverão ser ajustados após um ensaio de degrau. No hardware com relé, $u$ assume 0 ou 100\,\%; a ESP simulada também permite testar valores intermediários. A cada 10 s, o serviço integra o modelo com a temperatura externa e o esforço aplicado, calcula o resíduo $r = T_{\mathrm{medida}} - T_{\mathrm{prevista}}$ e escreve o resultado na entidade do gêmeo.
+
+O alerta é gerado quando $|r|$ permanece acima de 1,2\gc{} por 1 min. As situações que se pretende identificar são tampa aberta, ventoinha parada ou Peltier solto. O critério é baseado em modelo físico e limiar, sem aprendizado de máquina. O valor de 1,2\gc{} é aproximadamente três vezes o RMSE observado fora das falhas na simulação de três dias (0,43 $\pm$ 0,08\gc).
+
+Na demonstração da ESP simulada em 15/12/2026, a tela apresentou temperatura medida de 29,7\gc{} e previsão do gêmeo de 31,8\gc, resultando em resíduo de -2,1\gc. O alerta apareceu cerca de 3,5 min após o início da falha. Na gravação do Grafana, o histórico de 37 min mostra que, antes da falha, o resíduo permaneceu entre -0,6 e +0,6\gc; durante o evento, a previsão chegou a 31,7\gc{} enquanto a medida ficou em 29,7\gc, e o alerta foi registrado às 12h37min30s. Os painéis auxiliares indicaram Peltier aplicado a 80\,\% sem pedido do controle e ventoinhas em 0. Esses valores intermediários são aceitos pelo simulador; no hardware com relé, o comando do Peltier é somente 0 ou 100\,\%.
+
+Pela classificação de Kritzinger et al. \cite{kritzinger2018}, o projeto foi concebido como gêmeo digital porque a troca de medições e comandos ocorre automaticamente nos dois sentidos. Esse ciclo fechado foi demonstrado apenas com a ESP simulada. Na caixa real, a chegada das leituras à plataforma foi verificada em laboratório, sem registro, e o acionamento dos relés por comando da plataforma ainda não foi demonstrado. Com fluxo automático apenas de subida, a caixa real corresponde, por ora, a uma sombra digital.
+
+% =============================================================================
+\section{Avaliação em simulação}
+\label{sec:avaliacao}
+\subsection{Configuração e estratégias comparadas}
+Foram simulados três dias, de 12 a 14/12/2026, utilizando dados climáticos horários de São Bernardo do Campo obtidos do Open-Meteo \cite{openmeteo}. As duas estratégias receberam o mesmo clima e os mesmos eventos de falha. A planta simulada foi deliberadamente diferente do modelo do gêmeo: constante de tempo de 700 s em comparação com 600 s no gêmeo, ganho do Peltier 12\,\% menor e ruído de 0,15\gc. Foram introduzidas duas falhas noturnas, uma ocorrência de tampa aberta por 20 min e uma ocorrência de ventoinha parada por 40 min.
+
+A linha de base não possui controle térmico: não observa sensores, não aquece a caixa, mantém a luz das 6h às 18h, realiza rega por horário às 7h e às 17h (250 mL por evento) e não gera alertas. A estratégia denominada \textit{gêmeo + rotina} utiliza controle térmico por histerese, com faixa de 24 a 27\gc{} entre 6h e 20h e de 20 a 23\gc{} à noite; acende a luz das 4h30 às 18h, com tonalidade mais vermelha antes das 6h; e realiza rega de 250 mL quando a umidade do solo cai abaixo de 40\,\%, respeitando intervalo mínimo de 30 min. O alerta é gerado pelo resíduo do gêmeo.
+
+O valor $n=3$ corresponde aos três dias consecutivos de uma única rodada de simulação. Foi utilizado um clima e uma semente de ruído; portanto, os três dias não são três repetições independentes. O objetivo é comparar as duas estratégias sob as mesmas condições simuladas.
+
+\subsection{Resultados}
+A Tabela~\ref{tab:resultados} resume os indicadores. A média de tempo na faixa de temperatura foi 77,3\,\% para gêmeo + rotina e 40,6\,\% para a linha de base. Por dia, os resultados foram 89,8\,\% contra 32,8\,\% em 12/12; 89,0\,\% contra 42,5\,\% em 13/12; e 53,2\,\% contra 46,4\,\% em 14/12. O ganho é atribuído ao controle pela medida (histerese); o modelo do gêmeo participa da detecção de falhas.
+
+\begin{table}[H]
+\caption{Resultados da simulação de três dias (12 a 14/12/2026).}
+\label{tab:resultados}
+\centering\footnotesize
+\begin{tabular}{|L{2.7cm}|L{1.9cm}|L{1.9cm}|}
+\hline
+\textbf{Indicador} & \textbf{Linha de base} & \textbf{Gêmeo + rotina} \\ \hline
+Tempo na faixa de temperatura & 40,6 $\pm$ 7,0\,\% & 77,3 $\pm$ 20,9\,\% \\ \hline
+Tempo com solo abaixo de 35\,\% & 0\,\%, 14,7\,\% e 54,0\,\% nos três dias & 0\,\% nos três dias \\ \hline
+Água utilizada & 1.500 mL (6 regas) & 2.750 mL (11 regas) \\ \hline
+Energia estimada & 144 Wh & 690 Wh \\ \hline
+Alerta: tampa aberta & -- & 4 min \\ \hline
+Alerta: ventoinha parada & -- & 8 min \\ \hline
+Alarmes fora das falhas e dos 30 min seguintes & -- & 0 min \\ \hline
+RMSE fora das falhas & -- & 0,43 $\pm$ 0,08\gc \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig-temperatura.png}
+\caption{Temperatura simulada dentro da caixa nas duas estratégias, com a faixa-alvo diurna/noturna e o clima externo de São Bernardo do Campo, de 12 a 14/12/2026.}
+\label{fig:temperatura}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig-solo-atuadores.png}
+\caption{Umidade do solo e atuação simulada. A linha de base irriga às 7h e às 17h; gêmeo + rotina irriga quando a umidade cai abaixo de 40\,\%.}
+\label{fig:solo}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig-gemeo-residuo.png}
+\caption{Temperatura prevista pelo gêmeo, temperatura medida e resíduo simulado, com indicação dos eventos de falha.}
+\label{fig:residuo}
+\end{figure*}
+
+\paragraph{Temperatura.} Na simulação, a estratégia gêmeo + rotina manteve a caixa na faixa-alvo em 77,3 $\pm$ 20,9\,\% do tempo, contra 40,6 $\pm$ 7,0\,\% na linha de base. Em 14/12, a temperatura externa chegou a 31\gc; como a Peltier no arranjo com relé só aquece, não foi possível resfriar a caixa e o tempo na faixa caiu para 53,2\,\%. Esse comportamento evidencia uma limitação do atuador utilizado.
+
+\paragraph{Umidade do solo, água e energia.} Na estratégia gêmeo + rotina, o solo não permaneceu abaixo de 35\,\% em nenhum dos três dias. Na linha de base, esse limite foi ultrapassado em 0\,\%, 14,7\,\% e 54,0\,\% do tempo, respectivamente. A estratégia combinada utilizou 2.750 mL em 11 regas, contra 1.500 mL em 6 regas na linha de base, aumento de 83\,\%. A energia estimada foi de 690 Wh contra 144 Wh, aproximadamente 4,8 vezes maior. A estimativa considera Peltier de 60 W, ventoinhas de 5 W e LEDs de 4 W.
+
+\paragraph{Detecção de falhas.} O gêmeo identificou a tampa aberta em 4 min e a ventoinha parada em 8 min, uma ocorrência de cada tipo e sem repetição. Fora das falhas e dos 30 min posteriores a cada evento, não houve tempo em estado de alerta nos três dias. O RMSE fora das falhas foi 0,43 $\pm$ 0,08\gc; o limiar de 1,2\gc{} corresponde a cerca de três vezes esse valor.
+
+\subsection{Limitações e ameaças à validade}
+Os resultados são simulados: foram três dias de uma única rodada, com um único clima e uma única semente de ruído. A linha de base não possui aquecimento, enquanto a estratégia gêmeo + rotina utiliza histerese térmica. Portanto, a comparação mostra o comportamento das duas estratégias completas, mas não isola o efeito específico do modelo do gêmeo. Além disso, o Peltier acionado por relé somente aquece, e a estratégia combinada consumiu mais água e energia estimada. Os sensores DHT22 e de umidade do solo já estão instalados, mas o ensaio na caixa ainda não foi realizado; nenhum resultado deste artigo utiliza medidas da caixa real.
+
+% =============================================================================
+\section{Segurança e confiabilidade}
+\label{sec:seguranca}
+A Tabela~\ref{tab:seguranca} reúne as ameaças, as defesas previstas e o estado dos testes, e mantém explícita a distinção entre elas: uma defesa implementada ou descrita no projeto não equivale a um teste concluído.
+
+\begin{table*}[t]
+\caption{Ameaças, defesas e situação dos testes, conforme o levantamento do projeto.}
+\label{tab:seguranca}
+\centering\footnotesize
+\begin{tabular}{|L{3.3cm}|L{8.3cm}|L{2.0cm}|}
+\hline
+\textbf{Ameaça} & \textbf{Defesa indicada} & \textbf{Situação} \\ \hline
+Comando indevido pelo broker da nuvem & Usuário, senha e TLS no HiveMQ Cloud; somente dois tópicos na ponte; lista de comandos aceitos. & A fazer \\ \hline
+Senha vazada no repositório & Segredos do firmware e da nuvem mantidos fora do Git. & Feito \\ \hline
+Plataforma cai com o Peltier ligado & Firmware desliga o Peltier após 2 min sem comando ou acima de 45\gc; depende do DHT22 interno. & A fazer \\ \hline
+Bomba presa ligada & Firmware limita cada comando da bomba a, no máximo, 10 s. & A fazer \\ \hline
+Internet cai & Controle permanece local; somente o acesso remoto é interrompido. & A fazer \\ \hline
+PC exposto na internet & Conexões somente de saída, com TLS; nenhuma porta aberta para fora, conforme o projeto. & Não testado \\ \hline
+Comando vindo da rede do laboratório & Mosquitto, Orion e página do gêmeo com comandos não exigem autenticação na rede local. & Em aberto \\ \hline
+\end{tabular}
+\end{table*}
+
+O último item é uma exposição identificada na configuração local e precisa ser tratado antes de considerar a segurança da arquitetura concluída. Em particular, a ausência de autenticação na rede do laboratório significa que a proteção aplicada à ponte com a nuvem não cobre, por si só, comandos originados na rede local. Não se considera como validada uma defesa cujo teste consta como pendente ou não testado.
+
+% =============================================================================
+\section{Conclusão e próximos passos}
+Na simulação, a estratégia combinada de gêmeo digital e rotina manteve a temperatura na faixa-alvo durante 77\,\% do tempo, contra 41\,\% na linha de base. O solo não ficou abaixo de 35\,\% com gêmeo + rotina, enquanto a linha de base permaneceu abaixo desse limite por cerca de 23\,\% do período. As falhas simuladas foram identificadas em 4 e 8 min, uma ocorrência de cada tipo, sem alarmes fora dos eventos e dos 30 min seguintes.
+
+Esses resultados devem ser interpretados com as limitações identificadas na própria avaliação. Os dados são simulados, abrangem três dias de uma única rodada e utilizam um único clima. A linha de base não aquece a caixa, de modo que o efeito do modelo do gêmeo não foi isolado: o ganho de temperatura está associado à estratégia de controle pela medida (histerese), enquanto o modelo é utilizado para gerar os alertas. A estratégia combinada também utilizou 83\,\% mais água e 4,8 vezes mais energia estimada. Além disso, o Peltier acionado por relé somente aquece.
+
+O nível de prontidão tecnológica demonstrado é TRL 3: a estratégia foi avaliada em simulação de três dias e, separadamente, a operação da plataforma foi demonstrada com uma ESP simulada. O TRL 4 depende da validação do conjunto integrado em laboratório, isto é, do ensaio na caixa.
+
+Os próximos passos são: executar simulações com diferentes sementes e incluir uma linha de base que também aqueça; realizar um ensaio de degrau na caixa para estimar os parâmetros térmicos; comparar linha de base e gêmeo na caixa por pelo menos 24 h cada; e provocar falhas para medir a latência real dos alertas. Com os sensores já instalados, a avaliação física deverá comparar a previsão do gêmeo com as medidas reais da caixa e registrar o acionamento dos relés por comandos da plataforma. Código, dados e instruções de execução estão no repositório do projeto \cite{repo}.
+
+% =============================================================================
+\section{Referências}
+\label{sec:referencias}
+\printbibliography[heading=none]
+
+\section*{Apêndice: reprodutibilidade}
+O código está em \url{https://github.com/lecarnevali/iot-estufa}, pasta \texttt{MiniEstufa}, \textit{commit} \texttt{0ee9586}. Na pasta \texttt{simulacao}, o comando \texttt{python} \texttt{simular.py} gera os indicadores da Tabela~\ref{tab:resultados} e as Figuras~\ref{fig:temperatura}, \ref{fig:solo} e~\ref{fig:residuo}, com o clima gravado em \texttt{clima\_sbc.json} e a semente de ruído fixa. A execução foi repetida em 16/12/2026 e produziu os mesmos indicadores.
+
+\end{document}

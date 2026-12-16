@@ -249,11 +249,11 @@ def bancada(d: Deck) -> None:
     d.novo(
         [("Os sensores já estão na caixa", True), ("; no vídeo, um relé ligado e a ventoinha de fora girando", False)],
         "Esta é a bancada no laboratório, como ficou em 16 de dezembro. À esquerda, a foto do interior com as peças "
-        "numeradas: a ESP32, o DHT22 que mede o ar de dentro, o vaso com o sensor de solo, a ventoinha, a fita de "
+        "numeradas: a ESP32, o DHT22 que mede o ar de dentro, o vaso com o sensor de solo, a ventoinha de dentro, a fita de "
         "LED, o reservatório e, no alto, o módulo de relés. À direita, um vídeo de 20 segundos, sem áudio: o "
-        "interior com os sensores, o reservatório com a mangueira, um relé ligado com a ventoinha girando e, num "
-        "trecho do dia 14, a luz de cultivo acendendo. No vídeo a ventoinha é vista pelo lado de fora da caixa; na "
-        "foto, a marcada com 4 é vista por dentro. Alguns avisos, para ninguém ler mais do que há. O DHT22 de fora, "
+        "interior com os sensores, o reservatório com a mangueira, um relé ligado com a ventoinha de fora girando e, num "
+        "trecho do dia 14, a luz de cultivo acendendo. São duas ventoinhas: a do vídeo é a de fora da caixa; na "
+        "foto, a marcada com 4 é a de dentro. Alguns avisos, para ninguém ler mais do que há. O DHT22 de fora, "
         "a pastilha Peltier e a ESP32 que serve de gateway não aparecem na foto. O relé do vídeo foi ligado pelo "
         "firmware da ESP32, num teste local; a imagem não mostra quem comandou, e não houve comando da plataforma. "
         "O vídeo também não mostra rega com água. No laboratório verificamos que as leituras dos sensores já chegam "
@@ -270,7 +270,7 @@ def bancada(d: Deck) -> None:
         "ESP32 da caixa",
         "DHT22: ar de dentro",
         "Vaso com o sensor de solo",
-        "Ventoinha",
+        "Ventoinha de dentro",
         "Fita de LED: luz de cultivo",
         "Reservatório de água",
         "Módulo de relés",
