@@ -117,7 +117,7 @@ Acesso remoto & Sem porta aberta para a internet \\ \hline
 \end{tabular}
 \end{table}
 
-O serviço do gêmeo consulta e atualiza as entidades no Orion a cada 10 s. Assim, as medidas sobem e os comandos descem pelo mesmo caminho FIWARE. Para o acesso remoto, uma ponte MQTT com TLS conecta o Mosquitto local ao HiveMQ Cloud. O fluxo remoto publica um resumo do estado e aceita pedidos pertencentes a uma lista de comandos permitidos. O fluxo remoto foi testado em 14/12/2026 com a pilha simulada e um broker público; falta exercitá-lo com o HiveMQ Cloud autenticado e a caixa real.
+O serviço do gêmeo consulta e atualiza as entidades no Orion a cada 10 s. Assim, as medidas sobem e os comandos descem pelo mesmo caminho FIWARE. Para o acesso remoto, uma ponte MQTT com TLS conecta o Mosquitto local ao HiveMQ Cloud. O fluxo remoto publica um resumo do estado e aceita pedidos pertencentes a uma lista de comandos permitidos. O acesso remoto, pela ponte com o HiveMQ Cloud e pelo painel, foi projetado, mas ainda não foi realizado.
 
 \begin{figure*}[t]
 \centering
@@ -144,7 +144,7 @@ O serviço do gêmeo consulta e atualiza as entidades no Orion a cada 10 s. Assi
   \draw[fluxo]  (mq)    -- node[rot,right]{ponte MQTT / TLS} (hv);
   \draw[fluxo]  (hv)    -- (pa);
 \end{tikzpicture}
-\caption{Arquitetura lógica da mini estufa. A plataforma FIWARE e o serviço do gêmeo são executados no computador servidor. O fluxo remoto foi testado apenas com a pilha simulada e um broker público; os sensores DHT22 e o sensor de solo já estão instalados, mas as demonstrações da plataforma e os resultados de desempenho provêm de simulação.}
+\caption{Arquitetura lógica da mini estufa. A plataforma FIWARE e o serviço do gêmeo são executados no computador servidor. O acesso remoto (HiveMQ Cloud e painel) ainda não foi realizado; os sensores DHT22 e o sensor de solo já estão instalados, mas as demonstrações da plataforma e os resultados de desempenho provêm de simulação.}
 \label{fig:arquitetura}
 \end{figure*}
 
