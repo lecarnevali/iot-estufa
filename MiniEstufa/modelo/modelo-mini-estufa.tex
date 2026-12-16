@@ -22,7 +22,7 @@
 \tableofcontents
 
 \section{O que é}
-Uma caixa pequena com uma planta (feijão no algodão ou mini tomate na terra), aquecida por uma pastilha Peltier presa num corte da parede. Uma ESP32 lê dois DHT22 (dentro e fora da caixa) e um sensor de umidade do solo, e aciona por relés o Peltier com as ventoinhas e a bomba d'água; uma fita de LEDs dá a luz de cultivo. Os dados passam pela plataforma FIWARE das aulas, ficam guardados no MySQL e aparecem no Grafana. Um serviço nosso, o \emph{gêmeo}, roda um modelo térmico da caixa, compara a temperatura prevista com a medida e decide os atuadores pela rotina da Seção~\ref{sec:rotina}. De fora do laboratório, uma página web acompanha e comanda a estufa por um broker MQTT na nuvem.
+Uma caixa pequena com uma planta (feijão no algodão ou mini tomate na terra), aquecida por uma pastilha Peltier presa num corte da parede. Uma ESP32 lê um DHT22 dentro da caixa e um sensor de umidade do solo (a temperatura de fora vem do Open-Meteo~\cite{openmeteo}), e aciona por relés o Peltier com as ventoinhas e a bomba d'água; uma fita de LEDs dá a luz de cultivo. Os dados passam pela plataforma FIWARE das aulas, ficam guardados no MySQL e aparecem no Grafana. Um serviço nosso, o \emph{gêmeo}, roda um modelo térmico da caixa, compara a temperatura prevista com a medida e decide os atuadores pela rotina da Seção~\ref{sec:rotina}. De fora do laboratório, uma página web acompanha e comanda a estufa por um broker MQTT na nuvem.
 
 \textbf{Pergunta do projeto.} Um gêmeo digital alimentado pelo FIWARE mantém a caixa na faixa de temperatura e o solo úmido, e percebe falhas físicas, melhor do que uma rotina fixa por horário?
 
@@ -37,33 +37,33 @@ O 12~V vem de uma fonte; a ESP32 fica na mesma fonte (por um regulador 5~V) ou n
 \toprule
 Componente & Função & Pino \\
 \midrule
-DHT22 interno & temperatura e umidade do ar dentro da caixa & 4 \\
-DHT22 externo & temperatura e umidade fora (entrada do modelo do gêmeo) & 16 \\
-Sensor de solo capacitivo v1.2 & umidade do substrato; ADC1 (funciona com o rádio ligado) & 34 \\
-Relé 1 (HW-316, IN1) + bomba 12~V & leva água do reservatório à planta; dose de $\approx$250~mL & 23 \\
-Relé 2 (HW-316, IN2) + Peltier TEC1-12706 + 2 ventoinhas 12~V & aquece; as ventoinhas dos dois dissipadores ligam junto & 15 \\
-Fita LED WS2812B 5~V, 30 LEDs & luz de cultivo, cor ajustável (vermelho + azul) & 13 (dados) \\
+DHT22 (único, dentro da caixa) & temperatura e umidade do ar dentro & 4 \\
+Sensor de solo resistivo YL (2 pinos: OUT e GND) & umidade do substrato; pull-up interno do pino, ADC1; calibrado: no ar 4065 = 0~\%, terra encharcada 760 = 100~\% & 32 \\
+Relé 1 (HW-316, IN1) + bomba 12~V & leva água do reservatório à planta; dose de 0,6~s & 25 \\
+Relé 2 (HW-316, IN2) + Peltier TEC1-12706 + 2 ventoinhas 12~V & aquece; as ventoinhas dos dois dissipadores ligam junto & 26 \\
+Fita LED WS2812B 5~V, 30 LEDs & luz de cultivo; só acende (branca) e apaga & 13 (dados) \\
 Relés 3 e 4 & livres & -- \\
-ESP32 gateway & no USB do PC servidor; ponte ESP-NOW $\leftrightarrow$ serial & USB \\
+ESP8266 (NodeMCU) gateway & no USB do PC servidor; ponte ESP-NOW $\leftrightarrow$ serial & USB \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \noindent Cuidados aprendidos na montagem:
 \begin{itemize}
+\item \textbf{Relés com VCC em 5~V: desligar soltando o pino.} O nível alto do ESP32 (3,3~V) não apaga o optoacoplador do HW-316 alimentado em 5~V, e o relé continua ligado. O firmware liga o relé pondo o pino em 0~V e desliga deixando o pino como entrada (solto).
 \item \textbf{Não usar o pino 12 com a placa de relés.} A entrada do módulo puxa o pino para 5~V; o ESP32 lê o pino 12 em nível alto na partida, alimenta a flash com 1,8~V e não inicia (\texttt{invalid header: 0xffffffff}). O pino 15 em nível alto é o normal, então serve.
 \item Fita WS2812B: o fio de dados entra no lado \textbf{DIN} (a seta impressa aponta para longe dele). 30 LEDs em branco puxam até 1,8~A.
 \item Peltier no relé: $\approx$5--6~A em 12~V. +12~V no COM, carga no NO, fios grossos.
 \end{itemize}
 
-\noindent Segurança no firmware: o Peltier desliga se ficar 2~min sem comando da plataforma ou se o ar interno passar de 45~°C; as ventoinhas estão no mesmo relé do Peltier; a bomba roda no máximo 10~s por comando.
+\noindent Segurança no firmware: o Peltier desliga se ficar 2~min sem comando da plataforma ou se o ar interno passar de 45~°C; as ventoinhas estão no mesmo relé do Peltier; a bomba roda no máximo 5~s por comando; ao reiniciar, os dois relés começam desligados.
 
 \section{Arquitetura}\label{sec:arq}
 \begin{figure}[H]\centering
 \begin{tikzpicture}[node distance=9mm and 12mm, every node/.style={font=\small},
   b/.style={draw, rounded corners, align=center, minimum height=9mm, fill=white},
   a/.style={-{Stealth}, thick}, a2/.style={{Stealth}-{Stealth}, thick}]
-\node[b, fill=orange!8] (esp) {ESP32 gateway\\USB + ponte serial};
+\node[b, fill=orange!8] (esp) {ESP8266 gateway\\USB + ponte serial};
 \node[b, above=of esp, fill=orange!15] (cx) {ESP32 da caixa\\sensores e relés};
 \node[b, right=of esp] (mq) {Mosquitto\\MQTT 1883};
 \node[b, right=of mq] (ia) {IoT Agent JSON\\4041};
@@ -139,7 +139,7 @@ led & \texttt{GrowLight:001} / GrowLight & c $\to$ color (\texttt{"R,G,B"}) & co
 \end{tabularx}
 \end{table}
 
-\noindent\textbf{Tópicos MQTT.} Medidas: \texttt{/json/miniestufa/<device\_id>/attrs}, por exemplo \texttt{\{"t": 24.1, "h": 61.0\}}, a cada 5~s. Comandos: \texttt{/miniestufa/<device\_id>/cmd}, por exemplo \texttt{\{"pwm": 100\}} ou \texttt{\{"regar": 5\}}. Resposta: \texttt{/json/miniestufa/<device\_id>/cmdexe}. Acesso remoto: \texttt{miniestufa/remoto/estado} (sai, retido) e \texttt{miniestufa/remoto/cmd} (entra).
+\noindent\textbf{Tópicos MQTT.} Medidas: \texttt{/json/miniestufa/<device\_id>/attrs}, por exemplo \texttt{\{"t": 24.1, "h": 61.0\}}, a cada 5~s. Comandos: \texttt{/miniestufa/<device\_id>/cmd}, por exemplo \texttt{\{"pwm": 100\}} ou \texttt{\{"regar": 0.6\}}. Resposta: \texttt{/json/miniestufa/<device\_id>/cmdexe}. Acesso remoto: \texttt{miniestufa/remoto/estado} (sai, retido) e \texttt{miniestufa/remoto/cmd} (entra).
 
 \begin{table}[H]\centering\small
 \caption{Entidades criadas pela plataforma.}
@@ -148,9 +148,11 @@ led & \texttt{GrowLight:001} / GrowLight & c $\to$ color (\texttt{"R,G,B"}) & co
 Entidade & Atributos \\
 \midrule
 \texttt{MiniGreenhouse:001}\newline(configuração; editável pela página, pelo Postman ou pelo painel remoto) &
-name, crop, setpoint (limite de baixo da faixa de dia, 24~°C), setpointNight (da noite, 20~°C), dayStart (6~h), nightStart (20~h), controlMode (histerese, fuzzy, manual), peltierMode, soilMin (40~\%), irrigationSeconds (5~s $\approx$ 250~mL), irrigationInterval (30~min), lightColor (\texttt{"255,0,120"}), preDawn (4,5~h), preDawnColor (\texttt{"255,0,60"}), lightOn (6~h), lightOff (18~h) \\
+name, crop, setpoint (limite de baixo da faixa de dia, 24~°C), setpointNight (da noite, 20~°C), dayStart (6~h), nightStart (20~h), controlMode (fuzzy, histerese, manual), peltierMode, soilMin (40~\%), irrigationSeconds (0,6~s), irrigationInterval (30~min), lightColor, preDawn (4,5~h), preDawnColor, lightOn (18~h), lightOff (22~h) \\
 \texttt{DigitalTwin:001}\newline(escrita pelo gêmeo) &
-predictedTemperature (°C), residual (medida $-$ prevista, °C), controlEffort (\%), setpoint, alert (texto), refGreenhouse \\
+predictedTemperature (°C), residual (medida $-$ prevista, °C), fuzzyEffort (saída do fuzzy, \%), controlEffort (o que vai ao relé, 0 ou 100~\%), setpoint, alert (texto), refGreenhouse \\
+\texttt{WeatherObserved:SBC}\newline(escrita pelo gêmeo a cada 10~min) &
+temperature (°C), relativeHumidity (\%), dataProvider (Open-Meteo), address; é a temperatura de fora do modelo \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -158,7 +160,7 @@ predictedTemperature (°C), residual (medida $-$ prevista, °C), controlEffort (
 \noindent\textbf{Histórico.} Uma subscrição manda tudo do \texttt{/miniestufa} ao Cygnus, que grava uma tabela por entidade no banco \texttt{fei} (ex.: \texttt{miniestufa\_urn\_ngsi-ld\_AirSensor\_001\_AirSensor}), uma linha por atributo com \texttt{recvTime}, \texttt{attrName} e \texttt{attrValue}. O Grafana consulta essas tabelas.
 
 \section{Gêmeo digital}\label{sec:gemeo}
-Modelo térmico de primeira ordem, com a temperatura externa medida e o esforço que a ESP diz ter aplicado:
+Modelo térmico de primeira ordem, com a temperatura externa do Open-Meteo (a caixa não tem sensor fora) e o esforço que a ESP diz ter aplicado:
 \[
 \frac{dT}{dt} = \frac{T_{ext}-T}{\tau} + K\,u, \qquad u\in\{0,\,100\}\,\%\ \text{(relé)}.
 \]
@@ -168,10 +170,10 @@ Valores atuais: $\tau = 600$~s e $K=1{,}7\times10^{-4}$~°C/(s·\%), a trocar pe
 
 \section{Rotina de controle}\label{sec:rotina}
 \begin{itemize}
-\item \textbf{Temperatura (relé 2, histerese).} De dia (6--20~h) a faixa é 24--27~°C; à noite a planta descansa e a faixa cai para 20--23~°C. O Peltier e as ventoinhas ligam abaixo do limite de baixo $+0{,}5$~°C e desligam acima do limite de baixo $+2$~°C, com no mínimo 60~s em cada estado para poupar o relé. Quando a caixa passa do limite de cima, o Peltier fica desligado e a caixa esfria sozinha.
-\item \textbf{Luz.} Das 4h30 às 6h, antes do sol, LEDs vermelhos com pouco azul (\texttt{255,0,60}); das 6 às 18~h, vermelho e azul (\texttt{255,0,120}); à noite, apagados.
-\item \textbf{Rega (relé 1).} Quando o solo cai abaixo de 40~\%, uma dose de $\approx$250~mL (5~s de bomba), no máximo uma a cada 30~min para a água se espalhar antes da próxima leitura.
-\item \textbf{Fuzzy.} Continua no serviço (modo \texttt{fuzzy}) para a montagem com MOSFET e PWM; com relé só faz sentido liga/desliga.
+\item \textbf{Temperatura (relé 2, fuzzy).} De dia (6--20~h) a faixa é 24--27~°C; à noite a planta descansa e a faixa cai para 20--23~°C. Um controlador fuzzy Sugeno de ordem zero recebe o erro (limite de baixo $-$ medida, 5 conjuntos) e a variação do erro (°C/min, pela reta dos últimos 2~min, 3 conjuntos) e dá o esforço de $-100$ a $100$~\% (regra: nível da saída = nível do erro + nível da variação). Como o relé só liga ou desliga, o esforço vira a fração de tempo ligado numa janela de 120~s (abaixo de 15~\% não liga). Quando a caixa passa do limite de cima, o Peltier fica desligado e a caixa esfria sozinha. O modo \texttt{histerese} (liga abaixo de limite $+0{,}5$~°C, desliga acima de limite $+2$~°C, mínimo de 60~s por estado) continua disponível e foi o usado na simulação.
+\item \textbf{Luz.} A fita só acende (branca) e apaga. Acesa das 4h30 às 6~h, antes do sol, e das 18 às 22~h, para completar o dia; de 22 às 4h30, apagada (descanso).
+\item \textbf{Rega (relé 1).} Quando o solo cai abaixo de 40~\%, a bomba liga por 0,6~s, no máximo uma vez a cada 30~min para a água se espalhar antes da próxima leitura.
+\item \textbf{Modo manual.} Com \texttt{controlMode = manual}, o gêmeo para de mandar comandos e os botões do painel acionam direto Peltier, bomba e luz.
 \end{itemize}
 
 \section{Simulação de 3 dias com o clima de São Bernardo do Campo}\label{sec:sim}
@@ -259,8 +261,8 @@ Repositório: \url{https://github.com/lecarnevali/iot-estufa}, pasta \texttt{Min
 \begin{itemize}
 \item Plataforma com a caixa simulada: \texttt{cd plataforma \&\& docker compose --profile simulado up -d --build}. Gêmeo em \texttt{localhost:5000}, Grafana em \texttt{localhost:3000}.
 \item Simulação de 3 dias: \texttt{cd simulacao \&\& python simular.py} (gera a Tabela~\ref{tab:res} e as figuras).
-\item Caixa real: gravar \texttt{firmware/mini\_estufa} (\texttt{LIGACAO 2}, \texttt{RELES 1}) na ESP32 da caixa e \texttt{firmware/gateway\_espnow} na do PC; \texttt{python plataforma/ponte\_serial.py COMx}.
-\item De casa: \texttt{plataforma/remoto/painel-remoto.html} com o host, usuário e senha do HiveMQ Cloud.
+\item Caixa real: gravar \texttt{firmware/mini\_estufa} (\texttt{LIGACAO 2}, \texttt{RELES 1}) na ESP32 da caixa e \texttt{firmware/gateway\_espnow} na ESP8266 do PC (placa \texttt{nodemcuv2}); \texttt{python plataforma/ponte\_serial.py COMx}.
+\item Acesso remoto: \texttt{plataforma/remoto/painel-remoto.html}. Com o HiveMQ self-managed no servidor (contêiner \texttt{hivemq}, MQTT na 1884, WebSocket na 8000, ligado à plataforma HiveMQ), abrir com \texttt{?host=ws://<servidor>:8000/mqtt}; com o HiveMQ Cloud, host, usuário e senha.
 \end{itemize}
 
 \begin{thebibliography}{9}

@@ -177,7 +177,6 @@ def main():
             r = lambda x, d=0.2: round(x + random.uniform(-d, d), 1)
             medidas = {
                 "dhtin": {"t": r(caixa["tin"]), "h": r(caixa["hin"], 0.5)},
-                "dhtext": {"t": r(tex), "h": r(caixa.get("ure", 70.0), 1.0)},
                 "solo": {"m": r(caixa["solo"], 0.5), "a": int(3000 - 15 * caixa["solo"])},
                 **estados(),
             }

@@ -28,7 +28,7 @@
   <div class="card">
     <svg viewBox="0 0 620 400" width="610">
       <!-- fora -->
-      <text x="470" y="30" font-size="14">FORA</text>
+      <text x="470" y="30" font-size="14">FORA (Open-Meteo)</text>
       <text id="sv-text" x="470" y="52" font-size="22">-- °C</text>
       <text id="sv-hext" x="470" y="72" font-size="13" fill="#555">-- %</text>
       <!-- caixa -->
@@ -85,7 +85,7 @@
   </div>
 </main>
 <script>
-const E = { tin:'urn:ngsi-ld:AirSensor:001', tex:'urn:ngsi-ld:AirSensor:002', solo:'urn:ngsi-ld:SoilSensor:001',
+const E = { tin:'urn:ngsi-ld:AirSensor:001', tex:'urn:ngsi-ld:WeatherObserved:SBC', solo:'urn:ngsi-ld:SoilSensor:001',
             pelt:'urn:ngsi-ld:Peltier:001', fan:'urn:ngsi-ld:Fan:001', led:'urn:ngsi-ld:GrowLight:001',
             bomba:'urn:ngsi-ld:Pump:001', cfg:'urn:ngsi-ld:MiniGreenhouse:001' };
 const $ = id => document.getElementById(id);
@@ -117,7 +117,7 @@ async function atualiza() {
   $('sv-tin').textContent = f1(tin.temperature) + ' °C';
   $('sv-hin').textContent = f1(tin.humidity) + ' % UR';
   $('sv-text').textContent = f1(tex.temperature) + ' °C';
-  $('sv-hext').textContent = f1(tex.humidity) + ' % UR';
+  $('sv-hext').textContent = f1(tex.relativeHumidity) + ' % UR';
   $('sv-prev').textContent = 'gêmeo: ' + f1(g.predictedTemperature) + ' °C (resíduo ' + f1(g.residual) + ')';
   if (tin.temperature !== undefined) $('sv-ar').setAttribute('fill', corTemp(+tin.temperature));
   const u = +(pelt.effort || 0);
@@ -135,11 +135,11 @@ async function atualiza() {
   $('alerta').textContent = a; $('alerta').classList.toggle('ruim', a !== 'ok');
   const linhas = [
     ['Temperatura dentro', f1(tin.temperature) + ' °C', idade(tin)],
-    ['Temperatura fora', f1(tex.temperature) + ' °C', idade(tex)],
+    ['Temperatura fora (Open-Meteo, SBC)', f1(tex.temperature) + ' °C', ''],
     ['Gêmeo (prevista)', f1(g.predictedTemperature) + ' °C', ''],
     ['Resíduo (medida − gêmeo)', f1(g.residual) + ' °C', ''],
     ['Setpoint', f1(g.setpoint) + ' °C', ''],
-    ['Umidade do ar dentro / fora', f1(tin.humidity) + ' / ' + f1(tex.humidity) + ' %', ''],
+    ['Umidade do ar dentro / fora', f1(tin.humidity) + ' / ' + f1(tex.relativeHumidity) + ' %', ''],
     ['Umidade do solo', f1(solo.soilMoisture) + ' %', idade(solo)],
     ['Peltier (pedido / aplicado)', (g.controlEffort ?? '--') + ' / ' + u + ' %', idade(pelt)],
     ['Ventoinhas', fan.state || '--', idade(fan)],

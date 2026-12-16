@@ -9,7 +9,7 @@ Projeto em grupo da disciplina (Prof. Rafael). Seminário 15/12, Entrega Parcial
 | `docs/` | Arquitetura, decisões, gêmeo, experimentos e modelo de ameaças (o que a rubrica procura no repositório) |
 | `plataforma/` | Tudo em contêineres: FIWARE (Orion, IoT Agent, Mosquitto, Cygnus, MySQL, Grafana) + `gemeo` + `esp_simulada` |
 | `firmware/mini_estufa/` | Firmware da caixa, ESP8266 ou ESP32 (Arduino IDE); Wi-Fi, cabo USB ou ESP-NOW |
-| `firmware/gateway_espnow/` | ESP32 gateway: ESP-NOW ↔ USB do PC servidor |
+| `firmware/gateway_espnow/` | Gateway ESP-NOW ↔ USB do PC servidor (ESP8266 NodeMCU ou ESP32) |
 | `plataforma/remoto/` | Serviço da ponte com a nuvem e `painel-remoto.html` (controle de casa) |
 | `firmware/testes/` | Firmwares de teste de cada peça (ex.: `teste_fita_led`) |
 | `plano.md` | Plano, prazos e decisões |
@@ -46,13 +46,13 @@ Firewall do Windows: a ESP precisa alcançar a porta 1883 do PC (liberar na prim
 ## Montagem no lab e acesso remoto (arquitetura final)
 
 ```
-ESP32 da caixa  --ESP-NOW-->  ESP32 gateway  --USB-->  PC servidor (Docker: FIWARE + gemeo + remoto)
+ESP32 da caixa  --ESP-NOW-->  ESP8266 gateway  --USB-->  PC servidor (Docker: FIWARE + gemeo + remoto)
 (sensores e atuadores,          (só repassa)           Mosquitto --ponte TLS--> HiveMQ Cloud <--> painel-remoto.html
  na fonte, sem Wi-Fi)                                   (só 2 tópicos)                          (celular/PC de casa)
 ```
 
 1. **ESP32 da caixa:** `firmware/mini_estufa`, com `LIGACAO 2` (ESP-NOW). Alimentada pela fonte. Não usa roteador nem senha.
-2. **ESP32 gateway:** gravar `firmware/gateway_espnow` e ligar no USB do PC servidor. Mesmo `CANAL_ESPNOW` (1) nas duas.
+2. **ESP8266 gateway:** gravar `firmware/gateway_espnow` (placa `nodemcuv2`) e ligar no USB do PC servidor. Mesmo `CANAL_ESPNOW` (1) nas duas.
 3. **PC servidor:** em `plataforma/`, `docker compose up -d --build`; depois `python ponte_serial.py COMx` (Linux: `/dev/ttyUSB0`). A ponte mostra as medidas (`->`) e os comandos (`<-`); a gateway imprime `== GATEWAY` a cada 30 s.
 4. **Nuvem (HiveMQ Cloud, plano grátis):** criar o cluster em console.hivemq.cloud, criar um usuário/senha em *Access Management* e criar, **fora da pasta do projeto**, o arquivo `%USERPROFILE%\miniestufa-nuvem.env` (Linux: `~/miniestufa-nuvem.env`):
    ```
@@ -67,6 +67,15 @@ ESP32 da caixa  --ESP-NOW-->  ESP32 gateway  --USB-->  PC servidor (Docker: FIWA
 Como funciona: o serviço `remoto` publica a cada 10 s um resumo em `miniestufa/remoto/estado` (retido) e escuta `miniestufa/remoto/cmd`; o Mosquitto faz ponte só desses dois tópicos com a nuvem. Pedidos remotos passam pelo gêmeo e pelo Orion, então entram no histórico do Cygnus como qualquer comando. O PC não abre porta nenhuma: só conexão de saída (TLS 8883). Se a internet cair, a estufa continua sendo controlada no PC; só o acesso remoto para.
 
 A ponte precisa de `notifications false` (o HiveMQ derruba a conexão com o aviso `$SYS` padrão do Mosquitto).
+
+**HiveMQ self-managed (o que roda no servidor em 16/12).** Em vez do HiveMQ Cloud, um HiveMQ 4.57 em contêiner, ligado à plataforma HiveMQ (app.hivemq.com) pela chave de licença da conta:
+
+```
+docker run -d --name hivemq --restart unless-stopped -p 8080:8080 -p 1884:1883 -p 8000:8000 \
+  -e HIVEMQ_LICENSE_KEY=<chave da conta> -e HIVEMQ_LOG_BASED_CLUSTERING_ENABLED=true hivemq/hivemq4:4.57.0
+```
+
+MQTT na 1884 (a 1883 é do Mosquitto), WebSocket na 8000, Control Center em `localhost:8080` (admin / hivemq). O `%USERPROFILE%\miniestufa-nuvem.env` fica com `NUVEM_HOST=host.docker.internal`, `NUVEM_PORTA=1884`, `NUVEM_TLS=0`. Painel: `painel-remoto.html?host=ws://<servidor>:8000/mqtt`. Testado em 16/12 com a caixa real: o estado chegou ao HiveMQ e o comando de acender a luz publicado no HiveMQ chegou à ESP32 da caixa (`cor OK`). Fora da rede do servidor, o acesso pelo painel depende de um broker público (HiveMQ Cloud) ou de abrir a porta 8000.
 
 **Outras ligações (firmware `LIGACAO`):** `0` Wi-Fi direto no Mosquitto (a FEI-WIFI isola os aparelhos; só com roteador próprio), `1` cabo USB direto no PC com a `ponte_serial.py` (ESP8266 serve).
 

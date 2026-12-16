@@ -3,7 +3,8 @@
  * Firmware unico para ESP8266 (NodeMCU, em casa) e ESP32 (DevKit, no lab).
  *
  * Fala com o IoT Agent JSON pelo Mosquitto, um "dispositivo" por sensor/atuador:
- *   medidas    /json/miniestufa/<dev>/attrs    dhtin {t,h}  dhtext {t,h}  solo {m,a}
+ *   medidas    /json/miniestufa/<dev>/attrs    dhtin {t,h}  solo {m,a}
+ *              (so ha um DHT22, dentro da caixa; o tempo de fora vem do Open-Meteo no servidor)
  *                                              peltier {p}  fan {s}  bomba {s}  led {c}
  *   comandos   /miniestufa/<dev>/cmd           peltier {"pwm": 40} {"off": ""}
  *                                              fan {"on": ""} {"off": ""}
@@ -14,7 +15,7 @@
  * Peltier: o comando vem de -100 a 100 (% do maximo). O sinal so diz se o controle quer
  * aquecer ou resfriar: o sentido de verdade e o dos fios (trocados a mao). PWM limitado
  * em PELTIER_MAX. Seguranca local: sem comando por 2 min desliga; ventoinhas ligam junto;
- * bomba no maximo 10 s por comando; acima de 45 degC dentro, Peltier desliga.
+ * bomba no maximo 5 s por comando; acima de 45 degC dentro, Peltier desliga.
  *
  * SIMULAR 1: sensor que nao responder vira valor simulado (mesma fisica da esp_simulada).
  * Wi-Fi e IP do PC ficam em segredos.h (copiar de segredos.h.exemplo).
@@ -36,13 +37,16 @@
 #include <DHT.h>
 #include <Adafruit_NeoPixel.h>
 #include "segredos.h"
+#if !defined(ESP8266)
+  #include "driver/rtc_io.h"
+#endif
 
 // --- 1. Configuracao ----------------------------------------------------------
 #define SIMULAR 1          // sensor sem resposta vira valor simulado
-#define SOLO_LIGADO 0      // 1 quando o sensor de solo estiver no pino
+#define SOLO_LIGADO 1      // sensor de solo resistivo (YL, 2 pinos) no D32
 #define LIGACAO 2          // 0 = Wi-Fi, 1 = cabo USB, 2 = ESP-NOW ate a gateway (ver cabecalho)
 #define CANAL_ESPNOW 1     // igual ao da gateway
-#define RELES 1            // 1 = placa de reles HW-316 (ativa em LOW): Peltier + ventoinhas no mesmo rele
+#define RELES 1            // 1 = placa de reles HW-316: Peltier + ventoinhas no mesmo rele (ver saida())
                            // 0 = MOSFETs (Peltier por PWM, ventoinha separada)
 #if LIGACAO == 2 && defined(ESP8266)
   #error "ESP-NOW so no ESP32: use LIGACAO 0 ou 1 no ESP8266"
@@ -54,31 +58,31 @@ static const uint32_t TIMEOUT_PELTIER_MS = 120000;
 static const float T_CORTE = 45.0;
 
 #if defined(ESP8266)            // numeros de GPIO (servem em qualquer placa); na NodeMCU/Wemos e o Dx do comentario
-  const int P_DHT_IN = 14, P_DHT_EXT = 12, P_SOLO = A0;   // D5, D6, A0
+  const int P_DHT_IN = 14, P_SOLO = A0;                   // D5, A0
   const int P_PELTIER = 5, P_FAN = 4, P_BOMBA = 13;       // D1, D2, D7
   const int P_FITA = 15;                                  // D8: dados da fita WS2812B (30 LEDs)
   const int ADC_MAX = 1023;
   const int P_LED = 2, LED_ON = LOW;                     // LED azul da placa (GPIO2/D4), acende em LOW
   const int SOLO_SECO = 800, SOLO_MOLHADO = 400;   // calibrar: leitura no ar e na agua
 #else                           // ESP32 DevKit
-  const int P_DHT_IN = 4, P_DHT_EXT = 16, P_SOLO = 34;  // 34: ADC1, funciona com Wi-Fi ligado
+  const int P_DHT_IN = 4, P_SOLO = 32;                 // 32: ADC1 com pull-up interno (sensor de 2 pinos)
   #if RELES
-  const int P_PELTIER = 15, P_FAN = 15, P_BOMBA = 23;     // IN2 (D15) Peltier + ventoinhas, IN1 (D23) bomba
+  const int P_PELTIER = 26, P_FAN = 26, P_BOMBA = 25;     // IN2 (D26) Peltier + ventoinhas, IN1 (D25) bomba
   #else                                                   // nao usar D12 com o modulo de reles: trava o boot
   const int P_PELTIER = 25, P_FAN = 26, P_BOMBA = 27;
   #endif
   const int P_FITA = 13;                                  // dados da fita WS2812B (D13)
   const int ADC_MAX = 4095;
   const int P_LED = 2, LED_ON = HIGH;                    // LED azul da DevKit
-  const int SOLO_SECO = 3200, SOLO_MOLHADO = 1400;
+  const int SOLO_SECO = 4065, SOLO_MOLHADO = 760;   // calibrado em 16/12/2026: no ar 4065, terra encharcada 760
 #endif
 
 WiFiClient rede;
 PubSubClient mqtt(rede);
 DHT dhtIn(P_DHT_IN, DHT22);
-DHT dhtExt(P_DHT_EXT, DHT22);
 const int N_LEDS = 30;
 Adafruit_NeoPixel fita(N_LEDS, P_FITA, NEO_GRB + NEO_KHZ800);
+const int BRILHO_FITA = 60;   // luz so acende e apaga (branca); 30 LEDs a 60/255 ficam em ~0,4 A
 
 // --- 2. Atuadores -------------------------------------------------------------
 int peltier = 0;                 // -100..100, como recebido
@@ -87,8 +91,17 @@ bool fan = false;
 uint32_t bombaAte = 0;
 int cor[3] = {0, 0, 0};
 
-// Liga/desliga uma saida digital; com reles HW-316 a logica e invertida (LOW liga)
-void saida(int pino, bool on) { digitalWrite(pino, (on ^ (bool)RELES) ? HIGH : LOW); }
+// Liga/desliga uma saida digital.
+// Reles HW-316 com VCC em 5 V: o HIGH de 3,3 V do ESP32 nao apaga o optoacoplador, o rele
+// continua ligado. Por isso: liga = pino em LOW; desliga = pino solto (entrada, sem pull).
+void saida(int pino, bool on) {
+#if RELES
+  if (on) { digitalWrite(pino, LOW); pinMode(pino, OUTPUT); }
+  else pinMode(pino, INPUT);
+#else
+  digitalWrite(pino, on ? HIGH : LOW);
+#endif
+}
 
 void pwm(int pino, int porcento) {          // 0..100 % -> 0..255
   analogWrite(pino, map(constrain(porcento, 0, 100), 0, 100, 0, 255));
@@ -97,7 +110,7 @@ void pwm(int pino, int porcento) {          // 0..100 % -> 0..255
 void aplicarPeltier(int u) {
   peltier = constrain(u, -100, 100);
 #if RELES
-  digitalWrite(P_PELTIER, peltier != 0 ? LOW : HIGH);   // rele: liga/desliga, sem PWM
+  saida(P_PELTIER, peltier != 0);   // rele: liga/desliga, sem PWM
 #else
   pwm(P_PELTIER, abs(peltier) * PELTIER_MAX / 100);
 #endif
@@ -115,8 +128,10 @@ void aplicarFan(bool ligado) {
 }
 
 void aplicarCor(int r, int g, int b) {
-  cor[0] = r; cor[1] = g; cor[2] = b;
-  for (int i = 0; i < N_LEDS; i++) fita.setPixelColor(i, fita.Color(r, g, b));
+  // a ordem das cores desta fita nao bate com o GRB: a luz so acende (branca) ou apaga
+  bool acesa = r || g || b;
+  cor[0] = cor[1] = cor[2] = acesa ? 255 : 0;
+  for (int i = 0; i < N_LEDS; i++) fita.setPixelColor(i, acesa ? fita.Color(255, 255, 255) : 0);
   fita.show();
 }
 
@@ -138,6 +153,24 @@ void atualizaLed() {
 }
 
 // --- 3. Sensores (com simulacao) ------------------------------------------------
+// Solo: sensor resistivo de 2 pinos (OUT e GND). O pull-up interno do pino faz o divisor com a
+// terra (terra molhada = resistencia baixa = leitura baixa). O analogRead() desliga o pull-up,
+// entao ele e religado antes de cada leitura. Media de 10 leituras.
+int lerSolo() {
+#if defined(ESP8266)
+  return analogRead(P_SOLO);
+#else
+  long soma = 0;
+  for (int i = 0; i < 10; i++) {
+    analogRead(P_SOLO);
+    rtc_gpio_pullup_en((gpio_num_t)P_SOLO);
+    delayMicroseconds(200);
+    soma += analogRead(P_SOLO);
+  }
+  return soma / 10;
+#endif
+}
+
 float simIn = 23.0, simHum = 60.0, simSolo = 50.0;
 uint32_t ultFisica = 0;
 
@@ -245,7 +278,7 @@ void aoReceber(char *topico, byte *payload, unsigned int tam) {
     if (valorDe(msg, "on", v)) { aplicarFan(true); nome = "on"; res = "OK ON"; }
     else if (valorDe(msg, "off", v)) { aplicarFan(false); nome = "off"; res = fan ? "OK ON - Peltier ligado" : "OK OFF"; }
   } else if (!strcmp(dev, "bomba")) {
-    if (valorDe(msg, "regar", v)) { float s = constrain(v.toFloat(), 0, 10); bombaAte = millis() + s * 1000; saida(P_BOMBA, true); nome = "regar"; res = "OK regando " + String(s, 0) + " s"; }
+    if (valorDe(msg, "regar", v)) { float s = constrain(v.toFloat(), 0, 5); bombaAte = millis() + s * 1000; saida(P_BOMBA, true); nome = "regar"; res = "OK regando " + String(s, 0) + " s"; }
     else if (valorDe(msg, "off", v)) { bombaAte = millis(); saida(P_BOMBA, false); nome = "off"; res = "OK desligada"; }
   } else {
     if (valorDe(msg, "cor", v)) { int r = 0, g = 0, b = 0; sscanf(v.c_str(), "%d,%d,%d", &r, &g, &b); aplicarCor(r, g, b); nome = "cor"; res = "OK " + v; }
@@ -307,16 +340,22 @@ void setup() {
   Serial.println("LED da placa: 1 piscada longa = enviou medidas, 3 rapidas = recebeu comando");
   pinMode(P_LED, OUTPUT);
   digitalWrite(P_LED, !LED_ON);
+#if RELES
+  for (int p : {P_PELTIER, P_BOMBA}) saida(p, false);
+#else
   for (int p : {P_PELTIER, P_FAN, P_BOMBA}) { saida(p, false); pinMode(p, OUTPUT); }
+#endif
 #if defined(ESP8266)
   analogWriteRange(255);
   analogWriteFreq(1000);
 #endif
   fita.begin();
-  fita.setBrightness(255);  // maximo: 30 LEDs puxam ate ~1,8 A, usar fonte 5 V >= 2 A com GND comum
+  fita.setBrightness(BRILHO_FITA);
   fita.show();
   dhtIn.begin();
-  dhtExt.begin();
+#if !defined(ESP8266)
+  analogReadResolution(12);
+#endif
   randomSeed(analogRead(P_SOLO) ^ micros());
 #if LIGACAO == 2
   iniciarEspNow();
@@ -377,23 +416,21 @@ void loop() {
 
   if (conectado() && millis() - ultMedida >= INTERVALO_MS) {
     ultMedida = millis();
-    float ti, hi, te, he;
+    float ti, hi;
     bool okIn = lerDht(dhtIn, ti, hi, simIn, simHum);
-    bool okExt = lerDht(dhtExt, te, he, 23.0, 55.0);
     if (okIn && ti > T_CORTE && peltier != 0) { aplicarPeltier(0); Serial.println("CORTE: dentro acima do limite"); }
 
-    int adc = analogRead(P_SOLO);
+    int adc = lerSolo();
     float solo = constrain(100.0 * (SOLO_SECO - adc) / (SOLO_SECO - SOLO_MOLHADO), 0, 100);
     if (SIMULAR && !SOLO_LIGADO) { solo = simSolo + ruido(0.5); adc = -1; }
 
     char buf[80];
     snprintf(buf, sizeof(buf), "{\"t\": %.1f, \"h\": %.1f}", ti, hi);  publicar("dhtin", "attrs", buf);
-    snprintf(buf, sizeof(buf), "{\"t\": %.1f, \"h\": %.1f}", te, he);  publicar("dhtext", "attrs", buf);
     snprintf(buf, sizeof(buf), "{\"m\": %.1f, \"a\": %d}", solo, adc); publicar("solo", "attrs", buf);
     for (const char *d : {"peltier", "fan", "bomba", "led"}) publicarEstado(d);
-    if (!okIn || !okExt) Serial.println("   (DHT sem resposta: valores simulados)");
-    Serial.printf("== STATUS %lus | %s %s (%d dBm) | dentro %.1f C fora %.1f C solo %.0f%% | Peltier %d%% fan %s bomba %s luz %d,%d,%d\n",
-                  millis() / 1000, LIGACAO == 1 ? "cabo USB" : LIGACAO == 2 ? "ESP-NOW" : "Wi-Fi", LIGACAO ? "-" : WiFi.localIP().toString().c_str(), LIGACAO ? 0 : (int)WiFi.RSSI(), ti, te, solo, peltier,
+    if (!okIn) Serial.println("   (DHT sem resposta: valores simulados)");
+    Serial.printf("== STATUS %lus | %s %s (%d dBm) | dentro %.1f C solo %.0f%% | Peltier %d%% fan %s bomba %s luz %d,%d,%d\n",
+                  millis() / 1000, LIGACAO == 1 ? "cabo USB" : LIGACAO == 2 ? "ESP-NOW" : "Wi-Fi", LIGACAO ? "-" : WiFi.localIP().toString().c_str(), LIGACAO ? 0 : (int)WiFi.RSSI(), ti, solo, peltier,
                   fan ? "ON" : "OFF", bombaLigada() ? "ON" : "OFF", cor[0], cor[1], cor[2]);
     piscar(1, 250);
   }

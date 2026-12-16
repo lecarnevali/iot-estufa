@@ -53,13 +53,14 @@ def resumo():
     g = e.get("gemeo", {})
     if time.time() - ult_hist >= 60:
         ult_hist = time.time()
-        historico.append([int(ult_hist), ent("AirSensor").get("temperature"), ent("AirSensor", "002").get("temperature"),
+        historico.append([int(ult_hist), ent("AirSensor").get("temperature"), ent("WeatherObserved", "SBC").get("temperature"),
                           g.get("predictedTemperature"), g.get("setpoint"), g.get("controlEffort")])
     return {
         "hora": time.time(),
         "atualizado": e.get("atualizado"),
         "dentro": {k: ent("AirSensor").get(k) for k in ("temperature", "humidity", "TimeInstant")},
-        "fora": {k: ent("AirSensor", "002").get(k) for k in ("temperature", "humidity")},
+        "fora": {"temperature": ent("WeatherObserved", "SBC").get("temperature"),   # Open-Meteo
+                 "humidity": ent("WeatherObserved", "SBC").get("relativeHumidity")},
         "solo": ent("SoilSensor").get("soilMoisture"),
         "peltier": ent("Peltier").get("effort"),
         "fan": ent("Fan").get("state"),

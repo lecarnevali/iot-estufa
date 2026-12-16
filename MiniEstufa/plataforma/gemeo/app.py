@@ -37,6 +37,9 @@ PASTA = os.path.dirname(os.path.abspath(__file__))
 
 ESTUFA = "urn:ngsi-ld:MiniGreenhouse:001"
 GEMEO = "urn:ngsi-ld:DigitalTwin:001"
+CLIMA = "urn:ngsi-ld:WeatherObserved:SBC"   # tempo de fora: Open-Meteo (a caixa so tem o DHT22 de dentro)
+URL_CLIMA = ("https://api.open-meteo.com/v1/forecast?latitude=-23.69&longitude=-46.565"
+             "&current=temperature_2m,relative_humidity_2m&timezone=America%2FSao_Paulo")
 
 # --- 1. Dispositivos (o mesmo que esta no modelo de dados) -------------------------
 # device_id, entidade, tipo, atributos (object_id, nome, tipo), estaticos extras, comandos
@@ -44,12 +47,9 @@ DISPOSITIVOS = [
     ("dhtin", "urn:ngsi-ld:AirSensor:001", "AirSensor",
      [("t", "temperature", "Number"), ("h", "humidity", "Number")],
      {"location": "interno", "deviceModel": "DHT22"}, []),
-    ("dhtext", "urn:ngsi-ld:AirSensor:002", "AirSensor",
-     [("t", "temperature", "Number"), ("h", "humidity", "Number")],
-     {"location": "externo", "deviceModel": "DHT22"}, []),
     ("solo", "urn:ngsi-ld:SoilSensor:001", "SoilSensor",
      [("m", "soilMoisture", "Number"), ("a", "adc", "Number")],
-     {"deviceModel": "Capacitive Soil Moisture v1.2"}, []),
+     {"deviceModel": "sensor resistivo YL, 2 pinos"}, []),
     ("peltier", "urn:ngsi-ld:Peltier:001", "Peltier",
      [("p", "effort", "Number")],
      {"deviceModel": "TEC1-12706"}, ["pwm", "off"]),
@@ -73,16 +73,16 @@ CONFIG_PADRAO = {
     "setpointNight": ("Number", 20.0),     # degC: limite de baixo da faixa da noite (descanso, 20 a 23)
     "dayStart": ("Number", 6),             # h: comeca a faixa de dia
     "nightStart": ("Number", 20),          # h: comeca o descanso
-    "controlMode": ("Text", "histerese"),  # histerese (rele, padrao), fuzzy (MOSFET/PWM) ou manual
+    "controlMode": ("Text", "fuzzy"),      # fuzzy (padrao), histerese ou manual
     "peltierMode": ("Text", "aquecer"),    # lado quente para dentro (aquecer) ou fios invertidos (resfriar)
     "soilMin": ("Number", 40.0),           # % abaixo do qual rega
-    "irrigationSeconds": ("Number", 5),    # s de bomba por rega (~250 mL a 50 mL/s)
+    "irrigationSeconds": ("Number", 0.6),  # s de bomba por rega (600 ms, definido na bancada)
     "irrigationInterval": ("Number", 30),  # min entre regas
     "lightColor": ("Text", "255,0,120"),   # R,G,B de dia (o Orion nao aceita parenteses nem ponto e virgula)
     "preDawn": ("Number", 4.5),            # h: LEDs antes do sol
     "preDawnColor": ("Text", "255,0,60"),  # vermelho com pouco azul
-    "lightOn": ("Number", 6),              # hora que acende
-    "lightOff": ("Number", 18),            # hora que apaga
+    "lightOn": ("Number", 18),             # hora que acende (complementa a luz do dia)
+    "lightOff": ("Number", 22),            # hora que apaga (depois, descanso)
 }
 
 # --- 2. HTTP ------------------------------------------------------------------------
@@ -191,6 +191,8 @@ class Gemeo:
 
 
 # --- 5. Controle fuzzy (Sugeno de ordem zero) -----------------------------------------
+RELE = os.environ.get("RELE", "1") == "1"      # Peltier no rele (liga/desliga) ou em MOSFET (PWM)
+JANELA = float(os.environ.get("JANELA_RELE", "120"))   # s: janela do PWM lento do rele
 def tri(x, a, b, c):
     """Pertinencia triangular; a == b ou b == c fazem ombro."""
     if x <= a:
@@ -220,7 +222,33 @@ def fuzzy(erro, derro):
     return num / den if den else 0.0
 
 
-# --- 6. Laco principal ------------------------------------------------------------------
+# --- 6. Tempo de fora (Open-Meteo, Sao Bernardo do Campo) ------------------------------
+# Nao ha DHT22 fora da caixa: a temperatura externa do modelo vem da previsao "atual" do
+# Open-Meteo (atualiza a cada 15 min na fonte; aqui, consulta a cada 10 min). Vira a
+# entidade WeatherObserved no Orion, que o Cygnus grava como as outras.
+clima = {"t": None, "ur": None, "quando": 0.0}
+
+
+def tempo_fora():
+    if time.time() - clima["quando"] > 600:
+        try:
+            with urllib.request.urlopen(URL_CLIMA, timeout=10) as r:
+                c = json.loads(r.read())["current"]
+            clima.update(t=float(c["temperature_2m"]), ur=float(c["relative_humidity_2m"]), quando=time.time())
+            http("POST", f"{ORION}/v2/entities?options=upsert", {
+                "id": CLIMA, "type": "WeatherObserved",
+                "temperature": {"type": "Number", "value": clima["t"]},
+                "relativeHumidity": {"type": "Number", "value": clima["ur"]},
+                "dataProvider": {"type": "Text", "value": "Open-Meteo"},
+                "address": {"type": "Text", "value": "Sao Bernardo do Campo SP"},
+            })
+        except Exception as e:  # sem internet: segue com o ultimo valor
+            print("sem tempo de fora (Open-Meteo):", repr(e), flush=True)
+            clima["quando"] = time.time() - 480   # tenta de novo em 2 min
+    return clima["t"]
+
+
+# --- 7. Laco principal ------------------------------------------------------------------
 estado = {"inicio": time.time()}
 trava = threading.Lock()
 gemeo = Gemeo()
@@ -263,6 +291,7 @@ class Controle:
         self.hist = []          # (instante, temperatura) dos ultimos 2 min, para a derivada
         self.u = 0.0
         self.troca = 0.0
+        self.uf = 0             # saida do fuzzy antes do rele (%)
 
     def manda(self, dev, nome, valor, refresco=60):
         """Envia so quando muda ou a cada 'refresco' s (a ESP desliga o Peltier sem comando por 2 min)."""
@@ -275,7 +304,7 @@ class Controle:
     def ciclo(self, ents, dt):
         cfg = ents.get(ESTUFA, {})
         tin = num(ents.get(ID["dhtin"], {}), "temperature")
-        tex = num(ents.get(ID["dhtext"], {}), "temperature")
+        tex = tempo_fora()
         solo = num(ents.get(ID["solo"], {}), "soilMoisture")
         agora_l = datetime.now(FUSO)
         hora_f = agora_l.hour + agora_l.minute / 60
@@ -285,7 +314,7 @@ class Controle:
         sentido = cfg.get("peltierMode", "aquecer")
         avisos = []
 
-        sem_dado = [n for n in ("dhtin", "dhtext", "solo") if idade(ents.get(ID[n])) > 60]
+        sem_dado = [n for n in ("dhtin", "solo") if idade(ents.get(ID[n])) > 60]
         if sem_dado:
             avisos.append("sem dados de " + ", ".join(sem_dado))
 
@@ -304,9 +333,15 @@ class Controle:
                 sxx = sum((a - ma) ** 2 for a, _ in self.hist)
                 derro = -60 * sum((a - ma) * (b - mb) for a, b in self.hist) / sxx
             if modo == "fuzzy":
-                u = fuzzy(erro, derro)
-                if abs(u) < 5:      # zona morta: nao fica ligando o Peltier a 2 %, 3 %
-                    u = 0.0
+                uf = fuzzy(erro, derro)
+                if RELE:
+                    # rele so liga/desliga: o esforco fuzzy vira fracao de tempo ligado numa
+                    # janela de JANELA s (proporcional no tempo); abaixo de 15 % nao liga
+                    fase = (time.time() % JANELA) / JANELA
+                    u = 100.0 if uf >= 15 and fase < uf / 100 else (-100.0 if uf <= -15 and fase < -uf / 100 else 0.0)
+                else:
+                    u = uf if abs(uf) >= 5 else 0.0   # zona morta: nao liga o Peltier a 2 %, 3 %
+                self.uf = round(uf)
             elif modo == "histerese":
                 # rele (liga/desliga): liga abaixo de sp + 0,5; desliga acima de sp + 2;
                 # no minimo 60 s em cada estado para poupar o rele
@@ -343,12 +378,14 @@ class Controle:
         if solo is not None and "solo" not in sem_dado and modo != "manual":
             if solo < float(cfg.get("soilMin", 35)) and \
                     time.time() - self.ult_rega > 60 * float(cfg.get("irrigationInterval", 20)):
-                comando("bomba", "regar", int(cfg.get("irrigationSeconds", 3)))
+                comando("bomba", "regar", round(float(cfg.get("irrigationSeconds", 0.6)), 1))
                 self.ult_rega = time.time()
 
         # Luz: fotoperiodo
-        pre = float(cfg.get("preDawn", 4.5)) <= hora_f < float(cfg.get("lightOn", 6))
-        acesa = float(cfg.get("lightOn", 6)) <= hora_f < float(cfg.get("lightOff", 18))
+        pre = float(cfg.get("preDawn", 4.5)) <= hora_f < float(cfg.get("dayStart", 6))   # antes do sol
+        l_on, l_off = float(cfg.get("lightOn", 18)), float(cfg.get("lightOff", 22))
+        # janela pode passar da meia-noite (ex.: liga 18 h, desliga 2 h)
+        acesa = l_on <= hora_f < l_off if l_on <= l_off else (hora_f >= l_on or hora_f < l_off)
         if modo != "manual":
             if pre:
                 self.manda("led", "cor", cfg.get("preDawnColor", "255,0,60"), refresco=300)
@@ -371,6 +408,7 @@ class Controle:
             "predictedTemperature": {"type": "Number", "value": round(gemeo.t_prev, 2) if gemeo.t_prev is not None else None},
             "residual": {"type": "Number", "value": round(gemeo.residuo, 2)},
             "controlEffort": {"type": "Number", "value": self.u},
+            "fuzzyEffort": {"type": "Number", "value": self.uf},
             "setpoint": {"type": "Number", "value": sp},
             "alert": {"type": "Text", "value": alerta.replace("(", "").replace(")", "")},
         }
@@ -394,7 +432,7 @@ def laco():
             print("erro no ciclo:", repr(e), flush=True)
 
 
-# --- 7. Pagina --------------------------------------------------------------------------
+# --- 8. Pagina --------------------------------------------------------------------------
 class Pagina(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass

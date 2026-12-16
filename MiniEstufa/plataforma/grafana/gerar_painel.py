@@ -34,7 +34,7 @@ def ultimo(ent_id, tipo, attr, nome, ref, numero=True):
 
 
 TIN = ("urn:ngsi-ld:AirSensor:001", "AirSensor")
-TEX = ("urn:ngsi-ld:AirSensor:002", "AirSensor")
+TEX = ("urn:ngsi-ld:WeatherObserved:SBC", "WeatherObserved")   # fora: Open-Meteo (nao ha DHT22 fora)
 SOLO = ("urn:ngsi-ld:SoilSensor:001", "SoilSensor")
 PELT = ("urn:ngsi-ld:Peltier:001", "Peltier")
 FAN = ("urn:ngsi-ld:Fan:001", "Fan")
@@ -58,13 +58,13 @@ def painel(titulo, alvos, x, y, w, h, tipo="timeseries", unidade=None, extra=Non
 
 
 painel("Dentro agora", [ultimo(*TIN, "temperature", "dentro", "A")], 0, 0, 4, 4, "stat", "celsius")
-painel("Fora agora", [ultimo(*TEX, "temperature", "fora", "A")], 4, 0, 4, 4, "stat", "celsius")
+painel("Fora agora (Open-Meteo)", [ultimo(*TEX, "temperature", "fora", "A")], 4, 0, 4, 4, "stat", "celsius")
 painel("Gêmeo (previsto)", [ultimo(*GEM, "predictedTemperature", "gemeo", "A")], 8, 0, 4, 4, "stat", "celsius")
 painel("Solo agora", [ultimo(*SOLO, "soilMoisture", "solo", "A")], 12, 0, 4, 4, "stat", "percent")
 painel("Alerta do gêmeo", [ultimo(*GEM, "alert", "alerta", "A", numero=False)], 16, 0, 8, 4, "table")
 
 painel("Temperatura: dentro, fora, gêmeo e setpoint",
-       [serie(*TIN, "temperature", "dentro", "A"), serie(*TEX, "temperature", "fora", "B"),
+       [serie(*TIN, "temperature", "dentro", "A"), serie(*TEX, "temperature", "fora (Open-Meteo)", "B"),
         serie(*GEM, "predictedTemperature", "gemeo", "C"), serie(*GEM, "setpoint", "setpoint", "D")],
        0, 4, 16, 9, unidade="celsius")
 painel("Resíduo (medida - gêmeo)", [serie(*GEM, "residual", "residuo", "A")], 16, 4, 8, 9, unidade="celsius")
@@ -74,7 +74,7 @@ painel("Peltier: pedido pelo controle x aplicado pela ESP",
 painel("Ventoinhas e bomba (1 = ligada)", [liga(*FAN, "ventoinhas", "A"), liga(*BOMBA, "bomba", "B")],
        12, 13, 12, 8)
 painel("Umidade do ar: dentro x fora",
-       [serie(*TIN, "humidity", "dentro", "A"), serie(*TEX, "humidity", "fora", "B")], 0, 21, 12, 8, unidade="percent")
+       [serie(*TIN, "humidity", "dentro", "A"), serie(*TEX, "relativeHumidity", "fora (Open-Meteo)", "B")], 0, 21, 12, 8, unidade="percent")
 painel("Umidade do solo", [serie(*SOLO, "soilMoisture", "solo", "A")], 12, 21, 12, 8, unidade="percent")
 
 painel_json = {

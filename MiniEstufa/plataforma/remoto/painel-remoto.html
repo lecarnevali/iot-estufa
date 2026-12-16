@@ -50,7 +50,7 @@
     <h2>Agora</h2>
     <div class="linha">
       <div>dentro<div class="grande" id="tin">--</div></div>
-      <div>fora<div class="grande" id="tex">--</div></div>
+      <div>fora (Open-Meteo)<div class="grande" id="tex">--</div></div>
       <div>gêmeo<div class="grande" id="tprev">--</div></div>
     </div>
     <table>
@@ -69,7 +69,7 @@
   <section style="grid-column: 1 / -1">
     <h2>Últimas horas (1 ponto por minuto) — histórico completo no Grafana do servidor</h2>
     <canvas id="graf" width="1000" height="220"></canvas>
-    <small>verde: dentro · cinza: fora · azul tracejado: gêmeo · vermelho: setpoint</small>
+    <small>verde: dentro · cinza: fora (Open-Meteo) · azul tracejado: gêmeo · vermelho: setpoint</small>
   </section>
 
   <section>
@@ -96,7 +96,7 @@
     <div class="linha"><input id="d_pwm" type="number" value="30" min="-100" max="100"><button onclick="cmd('peltier','pwm',+val('d_pwm'))">Peltier %</button></div>
     <button onclick="cmd('peltier','off')">Peltier off</button>
     <button onclick="cmd('fan','on')">Ventoinha on</button><button onclick="cmd('fan','off')">Ventoinha off</button>
-    <div class="linha"><input id="d_regar" type="number" value="3" min="1" max="10"><button onclick="cmd('bomba','regar',+val('d_regar'))">Regar (s)</button></div>
+    <div class="linha"><input id="d_regar" type="number" value="0.6" min="0.1" max="5" step="0.1"><button onclick="cmd('bomba','regar',+val('d_regar'))">Regar (s)</button></div>
     <button onclick="cmd('led','cor',val('c_cor') || '255,0,120')">Luz on</button><button onclick="cmd('led','off')">Luz off</button>
     <h2 style="margin-top:12px">Registro</h2>
     <div id="log"></div>
@@ -112,13 +112,19 @@ if (localStorage.me_host) $("lembrar").checked = true;
 
 function log(t) { $("log").textContent = new Date().toLocaleTimeString() + "  " + t + "\n" + $("log").textContent; }
 
+// ?host=ws://localhost:8000/mqtt preenche o campo e conecta
+const qs = new URLSearchParams(location.search);
+window.addEventListener("load", () => { if (qs.get("host")) { $("host").value = qs.get("host"); conectar(); } });
+
 function conectar() {
   pref = val("pref") || "miniestufa";
   for (const k of ["host", "usr", "pwd", "pref"]) {
     if ($("lembrar").checked) localStorage["me_" + k] = $(k).value; else delete localStorage["me_" + k];
   }
   if (cli) cli.end(true);
-  cli = mqtt.connect(`wss://${val("host")}:8884/mqtt`, {
+  // host do HiveMQ Cloud (wss na 8884) ou URL completa, ex. ws://localhost:8000/mqtt (HiveMQ self-managed)
+  const h = val("host");
+  cli = mqtt.connect(h.includes("://") ? h : `wss://${h}:8884/mqtt`, {
     username: val("usr"), password: $("pwd").value, clientId: "painel-" + Math.random().toString(16).slice(2, 8),
     reconnectPeriod: 5000, clean: true,
   });
