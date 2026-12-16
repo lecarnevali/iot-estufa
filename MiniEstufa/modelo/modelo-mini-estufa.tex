@@ -150,7 +150,7 @@ Entidade & Atributos \\
 \texttt{MiniGreenhouse:001}\newline(configuração; editável pela página, pelo Postman ou pelo painel remoto) &
 name, crop, setpoint (limite de baixo da faixa de dia, 24~°C), setpointNight (da noite, 20~°C), dayStart (6~h), nightStart (20~h), controlMode (fuzzy, histerese, manual), peltierMode, soilMin (40~\%), irrigationSeconds (0,6~s), irrigationInterval (30~min), lightColor, preDawn (4,5~h), preDawnColor, lightOn (18~h), lightOff (22~h) \\
 \texttt{DigitalTwin:001}\newline(escrita pelo gêmeo) &
-predictedTemperature (°C), residual (medida $-$ prevista, °C), fuzzyEffort (saída do fuzzy, \%), controlEffort (o que vai ao relé, 0 ou 100~\%), setpoint, alert (texto), refGreenhouse \\
+predictedTemperature (°C), residual (medida $-$ prevista, °C), fuzzyEffort (saída do fuzzy, \%), irrigationDose (dose pedida pelo fuzzy da rega, s), controlEffort (o que vai ao relé, 0 ou 100~\%), setpoint, alert (texto), refGreenhouse \\
 \texttt{WeatherObserved:SBC}\newline(escrita pelo gêmeo a cada 10~min) &
 temperature (°C), relativeHumidity (\%), dataProvider (Open-Meteo), address; é a temperatura de fora do modelo \\
 \bottomrule
@@ -172,7 +172,7 @@ Valores atuais: $\tau = 600$~s e $K=1{,}7\times10^{-4}$~°C/(s·\%), a trocar pe
 \begin{itemize}
 \item \textbf{Temperatura (relé 2, fuzzy).} De dia (6--20~h) a faixa é 24--27~°C; à noite a planta descansa e a faixa cai para 20--23~°C. Um controlador fuzzy Sugeno de ordem zero recebe o erro (limite de baixo $-$ medida, 5 conjuntos) e a variação do erro (°C/min, pela reta dos últimos 2~min, 3 conjuntos) e dá o esforço de $-100$ a $100$~\% (regra: nível da saída = nível do erro + nível da variação). Como o relé só liga ou desliga, o esforço vira a fração de tempo ligado numa janela de 120~s (abaixo de 15~\% não liga). Quando a caixa passa do limite de cima, o Peltier fica desligado e a caixa esfria sozinha. O modo \texttt{histerese} (liga abaixo de limite $+0{,}5$~°C, desliga acima de limite $+2$~°C, mínimo de 60~s por estado) continua disponível e foi o usado na simulação.
 \item \textbf{Luz.} A fita só acende (branca) e apaga. Acesa das 4h30 às 6~h, antes do sol, e das 18 às 22~h, para completar o dia; de 22 às 4h30, apagada (descanso).
-\item \textbf{Rega (relé 1).} Quando o solo cai abaixo de 40~\%, a bomba liga por 0,6~s, no máximo uma vez a cada 30~min para a água se espalhar antes da próxima leitura.
+\item \textbf{Rega (relé 1, fuzzy).} Um segundo fuzzy Sugeno de ordem zero, com 27 regras, decide a dose de bomba a partir de três entradas: umidade do solo (seco, ok, úmido, em torno de \texttt{soilMin} = 40~\%), temperatura do ar dentro (fria, ok, quente, em torno do limite de baixo da faixa) e umidade do ar dentro (seco, ok, úmido). Saída: 0; 0,3; 0,6; 0,9 ou 1,2~s. Regra: nível = base do solo (seco 2, ok $-1$) + temperatura (fria $-1$, quente $+1$) + ar (seco $+1$, úmido $-1$); solo seco rega pelo menos 0,3~s e solo úmido nunca rega. Exemplos: solo 30~\%, 30~°C e ar a 45~\% $\to$ 1,2~s; solo 30~\%, 19~°C e ar a 90~\% $\to$ 0,3~s; solo 50~\%, 24~°C e ar a 90~\% $\to$ sem rega. Doses abaixo de 0,2~s são ignoradas, e há no máximo uma rega a cada 30~min para a água se espalhar. No modo \texttt{histerese}, a rega é a regra fixa (solo abaixo de 40~\% $\to$ 0,6~s).
 \item \textbf{Modo manual.} Com \texttt{controlMode = manual}, o gêmeo para de mandar comandos e os botões do painel acionam direto Peltier, bomba e luz.
 \end{itemize}
 

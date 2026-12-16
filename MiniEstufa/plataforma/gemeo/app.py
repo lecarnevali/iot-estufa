@@ -222,6 +222,38 @@ def fuzzy(erro, derro):
     return num / den if den else 0.0
 
 
+# --- 5b. Fuzzy da rega (Sugeno de ordem zero, 3 entradas, 27 regras) -------------------
+# Entradas: umidade do solo (%), temperatura do ar dentro (degC) e umidade do ar dentro (%).
+# Saida: dose de bomba em s (0; 0,3; 0,6; 0,9; 1,2). Regra: nivel = base do solo
+# (seco 2, ok -1, umido sem rega) + temperatura (fria -1, ok 0, quente +1)
+# + ar (seco +1, ok 0, umido -1); solo seco rega pelo menos o nivel 1, solo umido nunca.
+DOSE = [0.0, 0.3, 0.6, 0.9, 1.2]
+
+
+def fuzzy_rega(solo, t, ur, solo_min, sp):
+    S = {"seco": tri(solo, solo_min - 10, solo_min - 10, solo_min + 5),
+         "ok": tri(solo, solo_min - 5, solo_min + 10, solo_min + 25),
+         "umido": tri(solo, solo_min + 15, solo_min + 30, solo_min + 30)}
+    T = {-1: tri(t, sp - 4, sp - 4, sp), 0: tri(t, sp - 2, sp + 1.5, sp + 5), 1: tri(t, sp + 3, sp + 7, sp + 7)}
+    A = {1: tri(ur, 40, 40, 60), 0: tri(ur, 50, 65, 80), -1: tri(ur, 70, 85, 85)}
+    num = den = 0.0
+    for ns, ms in S.items():
+        for dt_, mt in T.items():
+            for da, ma in A.items():
+                w = min(ms, mt, ma)
+                if w <= 0:
+                    continue
+                if ns == "umido":
+                    nivel = 0
+                elif ns == "seco":
+                    nivel = max(1, min(4, 2 + dt_ + da))
+                else:
+                    nivel = max(0, min(4, -1 + dt_ + da))
+                num += w * DOSE[nivel]
+                den += w
+    return num / den if den else 0.0
+
+
 # --- 6. Tempo de fora (Open-Meteo, Sao Bernardo do Campo) ------------------------------
 # Nao ha DHT22 fora da caixa: a temperatura externa do modelo vem da previsao "atual" do
 # Open-Meteo (atualiza a cada 15 min na fonte; aqui, consulta a cada 10 min). Vira a
@@ -292,6 +324,7 @@ class Controle:
         self.u = 0.0
         self.troca = 0.0
         self.uf = 0             # saida do fuzzy antes do rele (%)
+        self.dose = 0.0         # dose de rega pedida pelo fuzzy (s)
         self.manual = {}        # atuadores com comando manual valendo
         self.decisao = {}       # ultima decisao do controle por atuador
 
@@ -390,10 +423,19 @@ class Controle:
                 self.manda("peltier", "pwm", u, refresco=30)
             self.manda("fan", "on" if u != 0 else "off", "", refresco=120)
 
-        # Irrigacao
+        # Irrigacao: no modo fuzzy, dose pelo fuzzy da rega (solo, temperatura, umidade do ar);
+        # no modo histerese, dose fixa quando o solo cai abaixo de soilMin
+        hin = num(ents.get(ID["dhtin"], {}), "humidity")
+        self.dose = 0.0
         if solo is not None and "solo" not in sem_dado and modo != "manual":
-            if solo < float(cfg.get("soilMin", 35)) and \
-                    time.time() - self.ult_rega > 60 * float(cfg.get("irrigationInterval", 20)):
+            pode = time.time() - self.ult_rega > 60 * float(cfg.get("irrigationInterval", 30))
+            if modo == "fuzzy" and tin is not None and hin is not None:
+                self.dose = round(fuzzy_rega(solo, tin, hin, float(cfg.get("soilMin", 40)),
+                                             float(cfg.get("setpoint", 24))), 1)
+                if pode and self.dose >= 0.2:
+                    comando("bomba", "regar", self.dose)
+                    self.ult_rega = time.time()
+            elif solo < float(cfg.get("soilMin", 40)) and pode:
                 comando("bomba", "regar", round(float(cfg.get("irrigationSeconds", 0.6)), 1))
                 self.ult_rega = time.time()
 
@@ -425,6 +467,7 @@ class Controle:
             "residual": {"type": "Number", "value": round(gemeo.residuo, 2)},
             "controlEffort": {"type": "Number", "value": self.u},
             "fuzzyEffort": {"type": "Number", "value": self.uf},
+            "irrigationDose": {"type": "Number", "value": self.dose},
             "setpoint": {"type": "Number", "value": sp},
             "alert": {"type": "Text", "value": alerta.replace("(", "").replace(")", "")},
         }
