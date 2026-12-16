@@ -292,9 +292,25 @@ class Controle:
         self.u = 0.0
         self.troca = 0.0
         self.uf = 0             # saida do fuzzy antes do rele (%)
+        self.manual = {}        # atuadores com comando manual valendo
+        self.decisao = {}       # ultima decisao do controle por atuador
 
     def manda(self, dev, nome, valor, refresco=60):
-        """Envia so quando muda ou a cada 'refresco' s (a ESP desliga o Peltier sem comando por 2 min)."""
+        """Envia so quando muda ou a cada 'refresco' s.
+        Comando manual (painel, /comando) vale ate o operador mudar ou ate a decisao do
+        controle mudar: enquanto o controle quer o mesmo de antes, nao sobrescreve o manual."""
+        quer = (nome, valor)
+        if dev in self.manual:
+            if self.decisao.get(dev, quer) == quer:
+                self.decisao[dev] = quer
+                m_nome, m_valor, m_t = self.manual[dev]
+                if time.time() - m_t > 60:   # renova o manual (firmware antigo desliga o Peltier em 2 min)
+                    comando(dev, m_nome, m_valor)
+                    self.manual[dev] = (m_nome, m_valor, time.time())
+                return
+            del self.manual[dev]      # o controle mudou de ideia: retoma o atuador
+            print(f"controle retoma {dev}: {nome}={valor!r}", flush=True)
+        self.decisao[dev] = quer
         chave = dev
         v_ant, quando = self.ult.get(chave, (None, 0))
         if v_ant != (nome, valor) or time.time() - quando > refresco:
@@ -418,7 +434,11 @@ class Controle:
                           modelo=MODELO, atualizado=time.time())
 
 
+ctl = None
+
+
 def laco():
+    global ctl
     provisionar()
     ctl = Controle()
     t0 = time.time()
@@ -469,6 +489,11 @@ class Pagina(BaseHTTPRequestHandler):
             self.responde(200, json.dumps({"orion": s}))
         elif self.path == "/comando":    # {"dev": "bomba", "nome": "regar", "valor": 3}
             s = comando(corpo["dev"], corpo["nome"], corpo.get("valor", ""))
+            if ctl is not None and corpo["dev"] != "bomba":
+                # vale ate o operador ou o controle mudar
+                ctl.manual[corpo["dev"]] = (corpo["nome"], corpo.get("valor", ""), time.time())
+                if corpo["dev"] == "peltier":
+                    ctl.manual["fan"] = ("on" if corpo["nome"] != "off" else "off", "", time.time())
             self.responde(200, json.dumps({"orion": s}))
         elif self.path == "/sincronizar":
             gemeo.t_prev = None

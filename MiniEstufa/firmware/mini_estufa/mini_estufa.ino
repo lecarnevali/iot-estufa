@@ -14,7 +14,7 @@
  *
  * Peltier: o comando vem de -100 a 100 (% do maximo). O sinal so diz se o controle quer
  * aquecer ou resfriar: o sentido de verdade e o dos fios (trocados a mao). PWM limitado
- * em PELTIER_MAX. Seguranca local: sem comando por 2 min desliga; ventoinhas ligam junto;
+ * em PELTIER_MAX. Seguranca local: DHT22 sem resposta desliga; ventoinhas ligam junto;
  * bomba no maximo 5 s por comando; acima de 45 degC dentro, Peltier desliga.
  *
  * SIMULAR 1: sensor que nao responder vira valor simulado (mesma fisica da esp_simulada).
@@ -54,7 +54,7 @@
 static const char *CHAVE = "miniestufa";
 static const uint32_t INTERVALO_MS = 5000;   // DHT22 pede >= 2 s
 static const int PELTIER_MAX = 40;           // % de PWM no maximo (12 V / ~2 ohm: ~2,4 A a 40 %)
-static const uint32_t TIMEOUT_PELTIER_MS = 120000;
+static const uint32_t TIMEOUT_PELTIER_MS = 0;   // 0 = sem limite: fica ligado ate o comando de desligar
 static const float T_CORTE = 45.0;
 
 #if defined(ESP8266)            // numeros de GPIO (servem em qualquer placa); na NodeMCU/Wemos e o Dx do comentario
@@ -410,7 +410,7 @@ void loop() {
   if (SIMULAR) fisicaSimulada();
 
   // seguranca local
-  if (peltier != 0 && millis() - ultCmdPeltier > TIMEOUT_PELTIER_MS) { aplicarPeltier(0); publicarEstado("peltier"); }
+  if (TIMEOUT_PELTIER_MS && peltier != 0 && millis() - ultCmdPeltier > TIMEOUT_PELTIER_MS) { aplicarPeltier(0); publicarEstado("peltier"); }
   if (!bombaLigada()) saida(P_BOMBA, false);
   if (bombaLigada() != bombaAntes) { bombaAntes = bombaLigada(); publicarEstado("bomba"); }
 
@@ -419,6 +419,7 @@ void loop() {
     float ti, hi;
     bool okIn = lerDht(dhtIn, ti, hi, simIn, simHum);
     if (okIn && ti > T_CORTE && peltier != 0) { aplicarPeltier(0); Serial.println("CORTE: dentro acima do limite"); }
+    if (!okIn && peltier != 0) { aplicarPeltier(0); Serial.println("CORTE: DHT22 sem resposta, Peltier desligado"); }
 
     int adc = lerSolo();
     float solo = constrain(100.0 * (SOLO_SECO - adc) / (SOLO_SECO - SOLO_MOLHADO), 0, 100);
