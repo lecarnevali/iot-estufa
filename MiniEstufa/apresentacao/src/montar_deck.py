@@ -291,10 +291,12 @@ def arquitetura(d: Deck) -> None:
         "Pelo projeto, a ESP32 da caixa fala por ESP-NOW com uma segunda ESP32, a gateway, ligada no USB do PC "
         "servidor. No PC, uma ponte serial entrega as mensagens ao Mosquitto. O IoT Agent traduz MQTT em entidades "
         "NGSI no Orion. O Orion notifica o Cygnus, que grava no MySQL, e o Grafana lê de lá. O gêmeo, que é o nosso "
-        "serviço, lê o Orion a cada dez segundos e escreve os comandos no próprio Orion. Três decisões moldaram "
-        "isso. ESP-NOW, porque a rede Wi-Fi da FEI isola os aparelhos. Relés, que já tínhamos; o custo é que o "
-        "Peltier só liga e desliga e só aquece. E a ponte MQTT com a nuvem, para acessar de casa sem abrir porta no "
-        "laboratório. As caixas tracejadas não aparecem nas capturas desta apresentação: nelas, uma ESP simulada "
+        "serviço, lê o Orion a cada dez segundos e escreve os comandos no próprio Orion. "
+        "Essas soluções respondem às limitações do projeto. Como o Wi-Fi da FEI isola os aparelhos, usamos ESP-NOW "
+        "e uma segunda ESP32 como gateway. Os relés eram os componentes disponíveis; com eles a Peltier liga ou "
+        "desliga e, nesta montagem, só aquece. Para acesso remoto, foi prevista uma ponte MQTT com conexão "
+        "iniciada no laboratório e TLS, sem abrir porta para fora. Esse acesso ainda precisa ser testado. "
+        "As caixas tracejadas não aparecem nas capturas desta apresentação: nelas, uma ESP simulada "
         "publica direto no Mosquitto. No Orion, cada uma dessas peças vira uma entidade; é o próximo slide.",
     )
     w, h, passo = 1.66, 1.05, 2.34
@@ -364,11 +366,11 @@ def arquitetura(d: Deck) -> None:
     if lx - 0.3 > DIR:
         d.problemas.append(f"slide {d.numero}: a legenda do diagrama vai até {lx - 0.3:.2f} pol")
     px = 9.35
-    d.texto(px, 1.58, DIR - px, 0.35, "Três decisões, três custos", 15.5, COBALTO, negrito=True, nome="decisoes:titulo")
+    d.texto(px, 1.58, DIR - px, 0.35, "Limitações e soluções", 15.5, COBALTO, negrito=True, nome="decisoes:titulo")
     decisoes = [
-        ("ESP-NOW até uma gateway no USB", "O Wi-Fi da FEI isola os aparelhos. Custo: uma ESP32 a mais."),
-        ("Relés no lugar de MOSFET com PWM", f"Já estavam à mão e isolam o 12{NB}V. Custo: só liga e desliga; o Peltier não resfria."),
-        ("Ponte MQTT com a nuvem", "Só saída, com TLS. Custo: sai só um resumo; entram só pedidos da lista."),
+        ("ESP-NOW até uma gateway no USB", "Wi-Fi da FEI isola aparelhos; ESP-NOW usa uma gateway USB."),
+        ("Relés no lugar de MOSFET com PWM", f"Relés disponíveis: Peltier liga ou desliga e só aquece."),
+        ("Ponte MQTT com a nuvem", "Acesso remoto por ponte com TLS; conexão iniciada no laboratório."),
     ]
     y = 2.08
     for i, (titulo, corpo) in enumerate(decisoes, start=1):
