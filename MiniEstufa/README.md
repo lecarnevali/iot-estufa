@@ -66,7 +66,7 @@ ESP32 da caixa  --ESP-NOW-->  ESP32 gateway  --USB-->  PC servidor (Docker: FIWA
 
 Como funciona: o serviço `remoto` publica a cada 10 s um resumo em `miniestufa/remoto/estado` (retido) e escuta `miniestufa/remoto/cmd`; o Mosquitto faz ponte só desses dois tópicos com a nuvem. Pedidos remotos passam pelo gêmeo e pelo Orion, então entram no histórico do Cygnus como qualquer comando. O PC não abre porta nenhuma: só conexão de saída (TLS 8883). Se a internet cair, a estufa continua sendo controlada no PC; só o acesso remoto para.
 
-Testado em 14/12 com a pilha simulada e o broker público `broker.hivemq.com`: o estado chegou na nuvem e o setpoint e a rega mandados pela nuvem chegaram ao Orion. A ponte precisa de `notifications false` (o HiveMQ derruba a conexão com o aviso `$SYS` padrão do Mosquitto).
+A ponte precisa de `notifications false` (o HiveMQ derruba a conexão com o aviso `$SYS` padrão do Mosquitto).
 
 **Outras ligações (firmware `LIGACAO`):** `0` Wi-Fi direto no Mosquitto (a FEI-WIFI isola os aparelhos; só com roteador próprio), `1` cabo USB direto no PC com a `ponte_serial.py` (ESP8266 serve).
 
