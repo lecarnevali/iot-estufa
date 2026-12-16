@@ -384,7 +384,7 @@ def arquitetura(d: Deck) -> None:
 
 def modelo_de_dados(d: Deck) -> None:
     d.novo(
-        [("Cada sensor e atuador é ", False), ("uma entidade NGSI da caixa", True)],
+        [("No Orion, ", False), ("cada sensor e atuador é representado por uma entidade", True)],
         "No Orion, cada sensor e cada atuador é um dispositivo do IoT Agent e uma entidade NGSI versão 2, ligada à "
         "caixa pelo atributo refGreenhouse, como na estufa das aulas. Os três sensores publicam a cada cinco "
         "segundos. Os quatro atuadores aceitam comandos; no Peltier o comando é uma porcentagem, mas com relé a "
