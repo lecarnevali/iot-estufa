@@ -83,3 +83,36 @@ Tempos em segundos da fonte, lidos em quadros a 2 por segundo (com conferência 
 - Módulo de relés: o módulo azul com bornes no alto da parede e a placa ESP32 com bornes verdes estão visíveis, mas não dá para ler o rótulo de nenhum deles.
 - Conteúdo da tela do notebook: só se vê uma página inicial do Firefox em IMG_0913 (0 a 5 s); a plataforma não aparece legível em nenhum quadro.
 - Se a tampa fica totalmente fechada: IMG_0913 termina com a aba sendo posicionada e a abertura ainda visível.
+
+## Segunda filmagem (16/12/2026): sensores na caixa
+
+Fontes novas (não alteradas, em Downloads): `IMG_0915.HEIC` e `IMG_0916.HEIC` (fotos, 5712x4284), `IMG_0917.MOV` (4,4 s) e `IMG_0918.MOV` (17,4 s), 1920x1080 HEVC, HDR (HLG, BT.2020), com áudio. Mesma conversão dos clipes anteriores: SDR BT.709 (Hable), H.264, 1280x720, 30 fps, sem áudio.
+
+| Arquivo | Fonte | Entrada | Saída | O que mostra (só o que se vê) |
+|---|---|---|---|---|
+| `bancada-11-interior-sensores.mp4` | IMG_0918 | 0,0 s | 6,2 s | Interior da caixa, câmera em movimento: ESP32 sobre placa de bornes com LED vermelho aceso e cabo USB; sensor branco de grade (DHT22) numa protoboard; copo com terra, uma planta pequena e uma plaquinha espetada na terra com dois fios (sensor de solo); ventoinha preta na parede do fundo; fita de LED acesa. |
+| `bancada-12-reservatorio.mp4` | IMG_0918 | 6,2 s | 9,8 s | A câmera sobe: módulo de relés azul no alto da parede, fonte metálica com bornes, duas garrafas grandes de água; uma delas com uma peça branca e mangueira na tampa. Dedos de uma mão aparecem na borda de baixo. |
+| `bancada-13-rele-ventoinha.mp4` | IMG_0917 | 0,2 s | 4,3 s | Lado de fora da caixa: módulo de 4 relés HW-316 com um LED vermelho aceso (o de IN2, legível na foto IMG_0916) e, logo abaixo, uma ventoinha preta girando (pás borradas e translúcidas em todos os quadros). |
+
+`bancada-demo.mp4` foi remontado (19,9 s, 5,8 MiB): os três clipes acima, nessa ordem, e por último `bancada-02-luz-acendendo.mp4`, de 14/12, com a data na legenda. Legendas, sem número para não confundir com as marcas da foto: "Na caixa: ESP32, DHT22 e vaso com sensor de solo", "O reservatório e a mangueira", "Relé ligado: a ventoinha de fora gira", "A luz de cultivo acende (14/12)". Pôster: quadro a 2,5 s.
+
+Foto do slide 4: `img/foto-bancada-interior-1612.jpg`, recorte 16:9 de IMG_0915 (interior, sem pessoas).
+
+### O que ficou de fora e por quê
+
+- `IMG_0916.HEIC`: há uma pessoa ao fundo (tronco e parte do rosto). Não foi usada; o clipe 13 mostra o mesmo conjunto.
+- `IMG_0918` depois de 10 s: a frente da caixa tem um nome escrito à mão. Fora de todos os clipes.
+- A caixa de papelão tem a marca do fornecedor impressa; aparece no clipe 13 e não dá para evitar, porque a ventoinha está montada sobre ela.
+
+### O que as imagens não mostram
+
+- Leitura dos sensores: não há tela, serial ou painel com valor medido em nenhuma das quatro fontes.
+- O segundo DHT22 (ar de fora), a pastilha Peltier e a ESP32 gateway: não aparecem.
+- Quem acionou o relé: vê-se o LED aceso e a ventoinha girando, não a origem do comando.
+- Rega com água: não há água saindo da mangueira.
+
+### O que o grupo informou em 16/12 (não está nas imagens)
+
+- As leituras dos sensores já chegam à plataforma (Orion ou Grafana com dado real). Não há captura disso no deck.
+- O DHT22 de fora está instalado.
+- O relé do clipe 13 foi ligado pelo firmware da ESP32, em teste local, sem a plataforma no caminho.

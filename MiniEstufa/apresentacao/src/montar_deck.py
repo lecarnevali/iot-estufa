@@ -68,8 +68,8 @@ FALA_GRAFANA = (
     "Peltier forçado a 80 por cento. Arrastando o mouse damos zoom nesse trecho: a previsão sobe a 31,7 e a medida "
     "fica em 29,7. Depois abrimos o resíduo em tela cheia: ele tinha ficado entre menos 0,6 e mais 0,6 grau, desce a "
     "menos 2,1, e o alerta sai às 12:37:30. Mais abaixo, o painel do Peltier mostra os 80 por cento aplicados sem "
-    "pedido do controle, e o das ventoinhas, zero. É o mesmo painel que vai mostrar a caixa de verdade quando os "
-    "sensores estiverem instalados. Antes do experimento, um slide sobre segurança."
+    "pedido do controle, e o das ventoinhas, zero. "
+    "Antes do experimento, um slide sobre segurança."
 )
 
 
@@ -79,17 +79,20 @@ def capa(d: Deck) -> None:
     for ph in slide.placeholders:
         indice = ph.placeholder_format.idx
         if indice == 0:
-            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(1.95), pol(5.82), pol(1.95)
+            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(1.7), pol(5.82), pol(1.95)
             trecho = ph.text_frame.paragraphs[0].add_run()
             trecho.text = "Mini estufa com Peltier e gêmeo digital"
             trecho.font.name, trecho.font.bold, trecho.font.size = "Poppins", True, Pt(34)
         elif indice == 1:
-            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(4.1), pol(5.82), pol(0.85)
-            ph.text_frame.text = "Guilherme Vieira Silva Gonçalves, Leandro Carnevali Ferro,\vLuiz Carlos José Louredo Junior e Lucas Mateus de Moraes"
+            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(3.85), pol(5.82), pol(1.3)
+            ph.text_frame.text = "Guilherme Vieira Silva Gonçalves\vLeandro Carnevali Ferro\vLuiz Carlos José Louredo Junior\vLucas Mateus de Moraes"
+            for paragrafo in ph.text_frame.paragraphs:  # um nome por linha, para não invadir a linha da disciplina
+                for trecho in paragrafo.runs:
+                    trecho.font.size = Pt(16)
         elif indice == 17:
-            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(5.1), pol(5.82), pol(0.65)
+            ph.left, ph.top, ph.width, ph.height = pol(0.61), pol(5.3), pol(5.82), pol(0.65)
             trecho = ph.text_frame.paragraphs[0].add_run()
-            trecho.text = "PEL 220 · Internet das Coisas e Gêmeos Digitais · PPGEE – FEI · Prof. Dr. Rafael Gomes Alves · dez/2026"
+            trecho.text = "PEL 220 · Internet das Coisas e Gêmeos Digitais · PPGEE\u00a0–\u00a0FEI · Prof. Dr. Rafael Gomes Alves · dez/2026"
             trecho.font.name, trecho.font.italic, trecho.font.size = "Poppins", False, Pt(14)
         elif indice == 10:
             foto = ph.insert_picture(str(IMG / "foto-interior-luz.jpg"))
@@ -125,7 +128,7 @@ def pergunta(d: Deck) -> None:
         d.retangulo(x, 2.15, largura, 0.09, COBALTO, nome=f"cartao:{i + 1}:acento")
         d.texto(x + 0.3, 2.36, 1.0, 0.75, str(i + 1), 38, ATLANTICO, negrito=True, entre=1.0, nome=f"numero:{i + 1}")
         d.texto(x + 0.3, 3.12, largura - 0.6, 0.4, titulo, 18, COBALTO, negrito=True, nome=f"cartao:{i + 1}:titulo")
-        d.texto(x + 0.3, 3.58, largura - 0.6, 1.5, corpo, 16, TINTA, nome=f"cartao:{i + 1}:corpo")
+        d.texto(x + 0.3, 3.58, largura - 0.6, 1.5, corpo, 15, TINTA, nome=f"cartao:{i + 1}:corpo")
     meio = LARG / 2 - 0.14
     d.retangulo(ESQ, 5.33, meio, 1.2, None, borda=LARANJA, espessura=1.5, nome="comparacao:base")
     d.texto(ESQ + 0.25, 5.43, meio - 0.5, 0.35, "Linha de base", 16, LARANJA, negrito=True, nome="comparacao:base:titulo")
@@ -235,7 +238,7 @@ def relacionados(d: Deck) -> None:
     linhas.append((CIANO_CLARO, [
         [("Este trabalho", COBALTO, True, 14)],
         [("FIWARE das aulas, controle pela medida, alerta pelo resíduo do modelo, linha de base", COBALTO, True, 14)],
-        [("Limite: a avaliação ainda é simulada; os sensores não estão na caixa", COBALTO, True, 14)],
+        [("Limite: a avaliação ainda é simulada; falta o ensaio na caixa", COBALTO, True, 14)],
     ]))
     tabela(d, ["Trabalho", "O que faz", "O que muda neste projeto"], linhas, [2.95, 4.95, LARG - 7.9], alto_linha=0.72,
            nome="tabela:relacionados")
@@ -244,29 +247,33 @@ def relacionados(d: Deck) -> None:
 
 def bancada(d: Deck) -> None:
     d.novo(
-        [("A caixa está montada e a luz de cultivo acende; ", True), ("os sensores ainda não estão nela", False)],
-        "Esta é a bancada no laboratório. À esquerda, a foto com as peças numeradas. À direita, um vídeo de 35 "
-        "segundos, sem áudio: a vista geral, a luz de cultivo acendendo, a planta com o bico da mangueira, o interior "
-        "da caixa e a aba sendo posta sobre a abertura. Três avisos, para ninguém ler mais do que há. A pastilha "
-        "Peltier e a ESP32 que serve de gateway não aparecem na foto. O vídeo não mostra rega com água nem o comando "
-        "saindo da plataforma. E o principal: os dois DHT22 e o sensor de solo estão no projeto e no firmware, mas "
-        "ainda não estão na caixa. Por isso a bancada ainda não gera medida, e toda a avaliação que vem adiante é "
-        "simulada. Vamos ver por onde as medidas vão passar.",
+        [("Os sensores já estão na caixa", True), ("; no vídeo, um relé ligado e a ventoinha de fora girando", False)],
+        "Esta é a bancada no laboratório, como ficou em 16 de dezembro. À esquerda, a foto do interior com as peças "
+        "numeradas: a ESP32, o DHT22 que mede o ar de dentro, o vaso com o sensor de solo, a ventoinha, a fita de "
+        "LED, o reservatório e, no alto, o módulo de relés. À direita, um vídeo de 20 segundos, sem áudio: o "
+        "interior com os sensores, o reservatório com a mangueira, um relé ligado com a ventoinha girando e, num "
+        "trecho do dia 14, a luz de cultivo acendendo. No vídeo a ventoinha é vista pelo lado de fora da caixa; na "
+        "foto, a marcada com 4 é vista por dentro. Alguns avisos, para ninguém ler mais do que há. O DHT22 de fora, "
+        "a pastilha Peltier e a ESP32 que serve de gateway não aparecem na foto. O relé do vídeo foi ligado pelo "
+        "firmware da ESP32, num teste local; a imagem não mostra quem comandou, e não houve comando da plataforma. "
+        "O vídeo também não mostra rega com água. No laboratório verificamos que as leituras dos sensores já chegam "
+        "à plataforma, mas não temos captura disso nesta apresentação. O ensaio na caixa ainda não foi feito: as "
+        "telas adiante usam a ESP simulada, e toda a avaliação é de simulação. Vamos ver por onde as medidas passam.",
     )
     mw, vao = 6.05, 0.31
     mh = mw * 9 / 16
-    x0, y0, w0, h0 = d.imagem(IMG / "foto-bancada-geral.jpg", ESQ, 1.55, mw, mh, nome="imagem:bancada", alinha="l")
-    marcas = [(560, 215), (712, 470), (838, 332), (892, 545), (1042, 512), (1330, 345), (1078, 708)]
+    x0, y0, w0, h0 = d.imagem(IMG / "foto-bancada-interior-1612.jpg", ESQ, 1.55, mw, mh, nome="imagem:bancada", alinha="l")
+    marcas = [(225, 300), (209, 585), (757, 929), (800, 498), (1118, 880), (1502, 597), (812, 85)]
     for i, (mx, my) in enumerate(marcas, start=1):
         d.selo(x0 + mx / 1920 * w0, y0 + my / 1080 * h0, i, diametro=0.32, tamanho=12)
     itens = [
-        "Notebook",
         "ESP32 da caixa",
-        "Módulo azul: relés",
+        "DHT22: ar de dentro",
+        "Vaso com o sensor de solo",
         "Ventoinha",
         "Fita de LED: luz de cultivo",
-        "Reservatório e mangueira",
-        "Copo com a planta",
+        "Reservatório de água",
+        "Módulo de relés",
     ]
     coluna = mw / 2
     for i, item in enumerate(itens):
@@ -274,15 +281,16 @@ def bancada(d: Deck) -> None:
         cy = 5.06 + (i % 4) * 0.31
         d.selo(cx + 0.15, cy + 0.13, i + 1, diametro=0.27, tamanho=11)
         d.texto(cx + 0.38, cy, coluna - 0.42, 0.3, item, 12.5, TINTA, nome=f"legenda:{i + 1}")
-    d.texto(ESQ + coluna + 0.38, 5.06 + 3 * 0.31, coluna - 0.42, 0.5, "Fora da foto: Peltier e ESP32 gateway", 12,
+    d.texto(ESQ + coluna + 0.38, 5.06 + 3 * 0.31, coluna - 0.42, 0.5, "Fora da foto: DHT22 de fora, Peltier e ESP32 gateway", 12.5,
             TINTA, entre=1.0, nome="legenda:fora")
     vx = ESQ + mw + vao
     d.video(VIDEO / "bancada-demo.mp4", IMG / "bancada-demo-poster.jpg", vx, 1.55, mw)
     d.retangulo(vx, 5.08, mw, 1.28, CIANO_CLARO, nome="aviso")
     d.texto(vx + 0.22, 5.17, mw - 0.44, 1.12,
-            "Os dois DHT22 e o sensor de solo estão no projeto e no firmware, mas ainda fora da caixa. "
-            "Por isso a avaliação é simulada.", 15.5, COBALTO, nome="aviso:texto")
-    d.fonte_dado("Laboratório, 14/12/2026; nomes das peças pelo projeto. O vídeo (35 s, sem áudio) não mostra rega com água nem comando da plataforma.")
+            [[("Ensaio na caixa: ainda não feito. ", {"negrito": True}),
+              ("As telas e os resultados adiante são da ESP simulada e da simulação.", {})]],
+            15.5, COBALTO, nome="aviso:texto")
+    d.fonte_dado(f"Laboratório, 14 e 16/12/2026; nomes das peças pelo projeto. O vídeo (20{NB}s, sem áudio) não mostra rega com água nem quem comandou o relé.")
 
 
 def arquitetura(d: Deck) -> None:
@@ -356,7 +364,7 @@ def arquitetura(d: Deck) -> None:
     d.selo(m3, y3 + 0.3, 3, diametro=0.32, tamanho=12)
     legenda = [(CIANO_CLARO, None, False, "bancada"), (COBALTO, None, False, "plataforma das aulas"),
                (ATLANTICO, None, False, "serviços do projeto"), (BRANCO, CINZA, False, "nuvem"),
-               (BRANCO, TINTA, True, "tracejado: ainda não exercitado")]
+               (BRANCO, TINTA, True, "tracejado: fora das capturas")]
     lx = ESQ
     for fundo, borda, traco, rotulo in legenda:
         d.retangulo(lx, 6.52, 0.22, 0.22, fundo, borda=borda, espessura=1.25, nome="diagrama:legenda", tracejado=traco)
@@ -458,8 +466,9 @@ def gemeo(d: Deck) -> None:
         "do Peltier. Os dois parâmetros ainda são provisórios; saem de um ensaio de degrau. O resíduo é a medida "
         "menos a previsão. Se ele passa de 1,2 grau, para cima ou para baixo, por um minuto seguido, vira alerta. "
         "Não usamos aprendizado de máquina: é um modelo físico com um limiar no resíduo. Pela classificação de Kritzinger é gêmeo digital, e "
-        "não sombra, porque as medidas entram e os comandos saem sem ninguém no meio; hoje esse ciclo roda com a "
-        "ESP simulada. À direita está a página do gêmeo num teste nosso: desligamos as ventoinhas com o Peltier "
+        "não sombra, porque as medidas entram e os comandos saem sem ninguém no meio. Esse ciclo fechado foi mostrado "
+        "com a ESP simulada. Na caixa real, o que temos hoje é a medida subindo; comando da plataforma chegando ao "
+        "relé ainda não demonstramos, e até lá, pela mesma classificação, ela é uma sombra digital. À direita está a página do gêmeo num teste nosso: desligamos as ventoinhas com o Peltier "
         "ligado. A ESP simulada aceita porcentagem, por isso os 80 por cento; a placa com relé só liga ou desliga. "
         "A caixa aqueceu menos que o previsto, o resíduo chegou a menos 2,1 graus e o alerta apareceu em uns três "
         "minutos e meio. Foi um episódio só. Essa página faz parte da plataforma, que mostramos rodando agora.",
@@ -539,13 +548,15 @@ def grafana(d: Deck) -> None:
     px = ESQ + w + 0.38
     pw = DIR - px
     d.texto(px, 1.55, pw, 0.35, "O que a gravação mostra", 16, COBALTO, negrito=True, nome="passos:titulo")
-    yy = 2.05
+    yy = 2.0
     for i, (titulo, sub) in enumerate(PASSOS_GRAFANA, start=1):
         d.selo(px + 0.17, yy + 0.18, i, diametro=0.34, tamanho=12.5)
         d.texto(px + 0.5, yy, pw - 0.5, 0.32, titulo, 15, COBALTO, negrito=True, nome=f"etapa:{i}")
         linhas = linhas_de(sub, 13, pw - 0.5)
-        d.texto(px + 0.5, yy + 0.31, pw - 0.5, 0.7, sub, 13, TINTA, nome=f"etapa:{i}:sub")
-        yy += 0.45 + linhas * 0.255 + 0.1
+        d.texto(px + 0.5, yy + 0.31, pw - 0.5, 0.8, sub, 13, TINTA, nome=f"etapa:{i}:sub")
+        yy += 0.42 + linhas * 0.255
+    if yy - 0.11 > y + h + 0.08:
+        d.problemas.append(f"slide {d.numero}: os passos vão até {yy - 0.11:.2f} pol e a faixa começa em {y + h + 0.08:.2f}")
     d.retangulo(ESQ, y + h + 0.08, LARG, 0.5, COBALTO, nome="faixa")
     d.texto(ESQ + 0.2, y + h + 0.08, LARG - 0.4, 0.5, [GRAFANA_FAIXA], 14, BRANCO, ancora="m", nome="faixa:texto")
     d.fonte_dado(f"Gravação sem áudio ({DURACAO_GRAFANA}{NB}s), 15/12/2026, {HORA_GRAFANA}; roteiro automático. "
@@ -559,7 +570,7 @@ def seguranca(d: Deck) -> None:
         "no HiveMQ, só dois tópicos atravessando a ponte e uma lista de comandos aceitos no nosso serviço. As senhas "
         "ficam fora do repositório, e esse é o único teste já feito. Se a plataforma cair com o Peltier ligado, o "
         "firmware desliga em dois minutos sem comando ou acima de 45 graus; esse corte por temperatura depende do "
-        "DHT22 interno, que ainda não está na caixa. A bomba roda no máximo dez segundos por comando. Se a internet "
+        "DHT22 interno; o teste desse corte ainda não foi feito. A bomba roda no máximo dez segundos por comando. Se a internet "
         "cair, o controle continua local. Pelo projeto, o PC só abre conexão de saída, e os pedidos do painel remoto "
         "entram por ela, com TLS e lista de comandos; isso ainda não foi testado. E um ponto em aberto, que não está no nosso "
         "modelo de ameaças: quem está na rede do laboratório alcança o Mosquitto, o Orion e a página do gêmeo, que não pedem "
@@ -568,7 +579,7 @@ def seguranca(d: Deck) -> None:
     dados = [
         ("Comando indevido pelo broker da nuvem", "Usuário, senha e TLS no HiveMQ Cloud; só dois tópicos na ponte; lista de comandos aceitos", "a fazer", CINZA_ESCURO),
         ("Senha vazada no repositório", "Segredos do firmware e da nuvem ficam fora do git", "feito", COBALTO),
-        ("Plataforma cai com o Peltier ligado", f"O firmware desliga após 2{NB}min sem comando ou acima de 45{NB}°C (precisa do DHT22 interno)", "a fazer", CINZA_ESCURO),
+        ("Plataforma cai com o Peltier ligado", f"O firmware desliga após 2{NB}min sem comando ou acima de 45{NB}°C (usa o DHT22 interno)", "a fazer", CINZA_ESCURO),
         ("Bomba presa ligada", f"No máximo 10{NB}s de bomba por comando, no firmware", "a fazer", CINZA_ESCURO),
         ("Internet cai", "O controle continua local; só o acesso remoto para", "a fazer", CINZA_ESCURO),
         ("PC exposto na internet", "Pelo projeto, só conexão de saída, com TLS; nenhuma porta aberta para fora", "não testado", CINZA_ESCURO),
@@ -586,7 +597,7 @@ def seguranca(d: Deck) -> None:
 def experimento(d: Deck) -> None:
     d.novo(
         [("Simulamos ", False), ("3 dias com o clima real de São Bernardo", True), (" em duas estratégias", False)],
-        "Enquanto os sensores não estão na caixa, simulamos três dias com o clima real de São Bernardo do Campo, de "
+        "A avaliação é simulada; o ensaio na caixa ainda não foi feito. Simulamos três dias com o clima real de São Bernardo do Campo, de "
         "12 a 14 de dezembro. Para o gêmeo não ser uma cópia perfeita, a planta simulada tem parâmetros diferentes "
         "dos do modelo e ruído nos sensores. Injetamos duas falhas à noite, com o aquecimento em uso, uma vez cada. "
         "As duas estratégias rodam sobre o mesmo clima e as mesmas falhas. A linha de base não tem controle térmico "
@@ -709,15 +720,15 @@ def resultado_falhas(d: Deck) -> None:
 
 def fecho(d: Deck) -> None:
     d.novo(
-        [("Na simulação, gêmeo + rotina venceu a rotina por horário; ", False), ("falta isolar o modelo e pôr os sensores na caixa", True)],
+        [("Na simulação, gêmeo + rotina venceu a rotina por horário; ", False), ("falta isolar o modelo e repetir o ensaio na caixa", True)],
         "Para fechar. Na simulação, gêmeo + rotina respondeu sim às três perguntas do slide 2: mais tempo na faixa, "
         "solo sem secar e as duas falhas percebidas dentro da meta de dez minutos. Com uma ressalva: a faixa e o solo "
         "vêm do controle pela medida; o que é do modelo do gêmeo é perceber as falhas, coisa que a rotina por horário "
         "não faz. Os limites: são dados simulados, de três dias de uma rodada. "
         "A linha de base não aquece, então não separamos o efeito do modelo do efeito da histerese. O ganho custou "
         "83 por cento mais água e quase cinco vezes a energia. E o Peltier no relé só aquece. Ainda na simulação, dá para "
-        "rodar várias sementes e uma linha de base que também aquece, para isolar o modelo. Depois, pôr os sensores na "
-        "caixa e repetir: ensaio de degrau para ajustar o modelo, linha de base contra gêmeo por pelo "
+        "rodar várias sementes e uma linha de base que também aquece, para isolar o modelo. Depois, na "
+        "caixa, comparar a previsão do gêmeo com as medidas reais e repetir o experimento: ensaio de degrau para ajustar o modelo, linha de base contra gêmeo por pelo "
         "menos 24 horas cada, falha provocada e a latência da medida ao comando. O código, os dados e o passo a "
         "passo estão no repositório. Obrigado; ficamos com as perguntas.",
     )
@@ -736,7 +747,7 @@ def fecho(d: Deck) -> None:
         ]),
         ("Próximos passos", ATLANTICO, [
             "Simular várias sementes e uma base que aquece",
-            "Instalar os dois DHT22 e o sensor de solo na caixa",
+            "Comparar a previsão do gêmeo com as medidas reais da caixa",
             f"Na caixa: ensaio de degrau e base vs. gêmeo (24{NB}h+)",
             "Falha provocada, latência e autenticação local",
         ]),
@@ -746,12 +757,12 @@ def fecho(d: Deck) -> None:
         d.retangulo(x, 1.55, largura, 4.2, GELO, nome=f"cartao:{i + 1}")
         d.retangulo(x, 1.55, largura, 0.09, acento, nome=f"cartao:{i + 1}:acento")
         d.texto(x + 0.25, 1.78, largura - 0.5, 0.7, titulo, 16.5, acento, negrito=True, nome=f"cartao:{i + 1}:titulo")
-        y = 2.62
+        y = 2.36
         for item in itens:
-            d.retangulo(x + 0.27, y + 0.11, 0.1, 0.1, acento, nome="marcador")
-            linhas = linhas_de(item, 15, largura - 0.8)
-            d.texto(x + 0.52, y, largura - 0.8, 1.05, item, 15, TINTA, nome="item")
-            y += 0.16 + linhas * 0.305
+            d.retangulo(x + 0.27, y + 0.1, 0.1, 0.1, acento, nome="marcador")
+            linhas = linhas_de(item, 14, largura - 0.8)
+            d.texto(x + 0.52, y, largura - 0.8, 1.05, item, 14, TINTA, nome="item")
+            y += 0.13 + linhas * 0.28
         if y > 5.75:
             d.problemas.append(f"slide {d.numero}: a coluna '{titulo}' vai até {y:.2f} pol")
     d.retangulo(ESQ, 5.92, LARG, 0.62, COBALTO, nome="repositorio")
